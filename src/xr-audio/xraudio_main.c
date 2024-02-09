@@ -1,3 +1,4 @@
+/*
 ##########################################################################
 # If not stated otherwise in this file or this component's LICENSE
 # file the following copyright and licenses apply:
@@ -16,29 +17,16 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 ##########################################################################
-AC_INIT([xr-voice-sdk], [1.0], [David_Wolaver@cable.comcast.com])
-AM_INIT_AUTOMAKE([foreign])
-AM_PROG_AR
-LT_INIT
+*/
+#include <stdio.h>
+#include <stdlib.h>
+#include "xraudio.h"
 
-AC_PROG_CC
-
-AC_CONFIG_MACRO_DIRS([m4])
-AC_CONFIG_HEADERS([config.h])
-AC_CONFIG_FILES([
- Makefile
- src/Makefile
-])
-
-AC_ARG_ENABLE([rdkxlogger],
-[  --enable-rdkxlogger    Turn on RDKX logger support],
-[case "${enableval}" in
-  yes) rdkxlogger=true ;;
-  no)  rdkxlogger=false ;;
-  *) AC_MSG_ERROR([bad value ${enableval} for --enable-rdkxlogger]) ;;
-esac],[rdkxlogger=false])
-AM_CONDITIONAL([RDKX_LOGGER_ENABLED], [test x$rdkxlogger = xtrue])
-
-AC_ARG_VAR(GIT_BRANCH, git branch name)
-
-AC_OUTPUT
+int main(int argc, char* argv[]) {
+   printf("%s: Create\n", __FUNCTION__);  xraudio_object_t obj = xraudio_object_create(NULL);
+   printf("%s: Open\n", __FUNCTION__);    xraudio_open(obj, XRAUDIO_POWER_MODE_FULL, false, XRAUDIO_DEVICE_INPUT_QUAD, XRAUDIO_DEVICE_OUTPUT_NORMAL, NULL);
+   printf("%s: Play\n", __FUNCTION__);    xraudio_play_from_file(obj, "/usr/share/xraudio_test_sound_lib/MorseCode-SoundBible.com-810471357_22050_mono.wav", NULL, NULL);
+   printf("%s: Stop\n", __FUNCTION__);    xraudio_play_stop(obj);
+   printf("%s: Close\n", __FUNCTION__);   xraudio_close(obj);
+   printf("%s: Destroy\n", __FUNCTION__); xraudio_object_destroy(obj);
+}

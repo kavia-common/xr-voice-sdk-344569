@@ -1,3 +1,4 @@
+/*
 ##########################################################################
 # If not stated otherwise in this file or this component's LICENSE
 # file the following copyright and licenses apply:
@@ -16,18 +17,20 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 ##########################################################################
-include_HEADERS = xr_voice_sdk.h
-lib_LTLIBRARIES = libxr-voice-sdk.la
+*/
+#ifndef _XRAUDIO_PLATFORM_H_
+#define _XRAUDIO_PLATFORM_H_
 
-libxr_voice_sdk_la_SOURCES = vsdk_version.h \
-                             vsdk.c
 
-BUILT_SOURCES = vsdk_version.h
-CLEANFILES    = vsdk_version.h
+/// @addtogroup XRAUDIO_DEFINITIONS
+/// @{
 
-vsdk_version.h:
-	echo "#define VSDK_VER_MAJOR \"1\"" >$@
-	echo "#define VSDK_VER_MINOR \"`git -C ${srcdir} rev-list --count 5ef25cd0850bb2fcf94cdb7f73c7dabce0131ffd..HEAD``git -C ${srcdir} diff --quiet || echo \"++\"`\"" >>$@
-	echo "#define VSDK_BRANCH    \"${GIT_BRANCH}\"" >>$@
-	echo "#define VSDK_COMMIT_ID \"`git -C ${srcdir} log --format="%H" -n 1`\"" >>$@
-	echo "#define VSDK_VERSION (VSDK_VER_MAJOR \".\" VSDK_VER_MINOR)" >>$@
+#define XRAUDIO_VOLUME_MAX                     (3)                                 ///< Maximum integer volume control value (dimensionless)
+#define XRAUDIO_VOLUME_MIN                     (-12)                               ///< Minimum integer volume control value (dimensionless)
+#define XRAUDIO_VOLUME_NOM                     (0)                                 ///< Nominal (initial) integer volume control value (dimensionless)
+#define XRAUDIO_VOLUME_STEP_DB                 (2.0)                               ///< Change per volume step (dB)
+
+/// @}
+
+
+#endif  //#ifndef _XRAUDIO_PLATFORM_H_

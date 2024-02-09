@@ -49,20 +49,6 @@ void vsdk_version(vsdk_version_info_t *version_info, uint32_t *qty) {
    version_info++;
    qty_avail--;
 
-   const char *name      = NULL;
-   const char *version   = NULL;
-   const char *branch    = NULL;
-   const char *commit_id = NULL;
-
-   xrsv_version(&name, &version, &branch, &commit_id);
-
-   version_info->name      = name;
-   version_info->version   = version;
-   version_info->branch    = branch;
-   version_info->commit_id = commit_id;
-   version_info++;
-   qty_avail--;
-
    xrsr_version_info_t xrsr_version_info[XRSR_VERSION_QTY_MAX];
    memset(xrsr_version_info, 0, sizeof(xrsr_version_info));
 
