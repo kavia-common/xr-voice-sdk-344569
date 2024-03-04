@@ -33,8 +33,6 @@ project(xr-voice-sdk)
 option(GIT_BRANCH,      "Repository Branch" OFF)
 option(RDK_PLATFORM_TV, "RDK Platform TV"   OFF)
 
-set(VSDK_UTILS_JSON_COMBINE,   "invalid" CACHE FILEPATH "json combine script")
-set(VSDK_UTILS_JSON_TO_HEADER, "invalid" CACHE FILEPATH "json to header script")
 set(STAGING_BINDIR_NATIVE,     "invalid" CACHE PATH "staging bin dir native")
 
 option(HTTP_ENABLED,            "speech router http protocol"                 OFF)
@@ -68,6 +66,8 @@ option(XRAUDIO_SDF_ENABLED,  "xraudio sound focus"      OFF)
 option(XRAUDIO_OVC_ENABLED,  "xraudio ovc"              OFF)
 option(XRAUDIO_PPR_ENABLED,  "xraudio pre-processing"   OFF)
 
+option(XLOG_CURTAIL_ENABLED, "xlog curtail"             OFF)
+
 add_library(xr-voice-sdk SHARED)
 set_target_properties(xr-voice-sdk PROPERTIES
     SOVERSION 1              # Major version number
@@ -83,6 +83,7 @@ target_include_directories(xr-voice-sdk PUBLIC
                            ./src/xr-speech-vrex/
                            ./src/xr-speech-vrex/xrsv_http/
                            ./src/xr-speech-vrex/xrsv_ws_nextgen/
+                           ./src/xr-logger/
                            ${CMAKE_SYSROOT}/usr/include/safeclib/
                            ${CMAKE_SYSROOT}/usr/include/libsafec/
                           )
@@ -92,9 +93,14 @@ target_sources(xr-voice-sdk PUBLIC
                xrsr_config.h
                xraudio_config.h
                src/vsdk.c
+               rdkx_logger_modules.c
+               rdkx_logger_level.c
+               rdkx_logger_modules_lookup.c
+               src/xr-logger/rdkx_logger.c
                src/xr-timer/xr_timer.c
                src/xr-timestamp/xr_timestamp.c
                src/xr-mq/xr_mq.c
+               src/xr-fdc/xr_fdc.c
                src/xr-sm-engine/xr_sm_engine.c
                src/xr-speech-router/xrsr.c
                src/xr-speech-router/xrsr_msgq.c
@@ -116,7 +122,7 @@ target_compile_options(xr-voice-sdk PUBLIC -fPIC -rdynamic -Wall -Werror)
 
 target_compile_definitions(xr-voice-sdk PUBLIC _REENTRANT _POSIX_C_SOURCE=200809L _GNU_SOURCE)
 
-target_link_libraries(xr-voice-sdk c bsd m pthread anl rdkversion uuid xraudio-hal)
+target_link_libraries(xr-voice-sdk c bsd m pthread anl rdkversion uuid jansson xraudio-hal)
 
 #CFLAGS_append = " -std=c11 -fPIC -D_REENTRANT -D_POSIX_C_SOURCE=200809L -D_GNU_SOURCE -Wall -Werror -rdynamic"
 
@@ -182,8 +188,13 @@ if(XRAUDIO_DECODE_OPUS)
    target_include_directories(xr-voice-sdk PUBLIC src/xr-audio/opus/)
 endif()
    
-if(CURTAIL_ENABLED)
+if(XRAUDIO_CURTAIL_ENABLED)
    target_compile_definitions(xr-voice-sdk PUBLIC CURTAIL_ENABLED)
+endif()
+
+if(XLOG_CURTAIL_ENABLED)
+   target_compile_definitions(xr-voice-sdk PUBLIC XLOG_USE_CURTAIL)
+   target_link_libraries(xr-voice-sdk curtail)
 endif()
 
 if(XRAUDIO_KWD_ENABLED)
@@ -223,6 +234,8 @@ endif()
 # CONFIG FILES
 install(FILES ${CMAKE_CURRENT_BINARY_DIR}/xrsr_config.json TYPE INCLUDE)
 
+install(FILES ${CMAKE_CURRENT_BINARY_DIR}/rdkx_logger.json TYPE SYSCONF)
+
 # HEADER FILES
 install(FILES src/xr_voice_sdk.h TYPE INCLUDE)
 install(FILES src/xr-speech-router/xrsr.h TYPE INCLUDE)
@@ -250,26 +263,50 @@ add_custom_command(
    VERBATIM)
 
 add_custom_command(
+   OUTPUT rdkx_logger_modules.hash rdkx_logger_modules_lookup.c
+   COMMAND python3 "${CMAKE_CURRENT_SOURCE_DIR}/scripts/rdkx_logger_modules_to_c.py" ${CMAKE_CURRENT_SOURCE_DIR}/src/xr-logger/rdkv/rdkx_logger_modules.json rdkx_logger_modules
+   DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/xr-logger/rdkv/rdkx_logger_modules.json
+   VERBATIM)
+
+add_custom_command(
+   OUTPUT rdkx_logger_modules.c
+   COMMAND ${STAGING_BINDIR_NATIVE}/gperf --output-file=rdkx_logger_modules.c rdkx_logger_modules.hash
+   DEPENDS rdkx_logger_modules.hash rdkx_logger.json
+   VERBATIM)
+
+add_custom_command(
+   OUTPUT rdkx_logger_level.c
+   COMMAND ${STAGING_BINDIR_NATIVE}/gperf --output-file=rdkx_logger_level.c ${CMAKE_CURRENT_SOURCE_DIR}/src/xr-logger/rdkx_logger_level.hash
+   DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/xr-logger/rdkx_logger_level.hash
+   VERBATIM)
+
+add_custom_command(
+   OUTPUT rdkx_logger.json
+   COMMAND cp ${CMAKE_CURRENT_SOURCE_DIR}/src/xr-logger/rdkv/rdkx_logger_modules.json rdkx_logger.json
+   DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/xr-logger/rdkv/rdkx_logger_modules.json
+   VERBATIM)
+
+add_custom_command(
    OUTPUT xraudio_config.json
-   COMMAND python3 "${VSDK_UTILS_JSON_COMBINE}" -i ${CMAKE_CURRENT_SOURCE_DIR}/src/xr-audio/xraudio_config_default.json -a "${XRAUDIO_CONFIG_JSON_HAL}:hal" -a "${XRAUDIO_CONFIG_JSON_KWD}:input,kwd" -a "${XRAUDIO_CONFIG_JSON_EOS}:input,eos" -a "${XRAUDIO_CONFIG_JSON_DGA}:input,dga" -a "${XRAUDIO_CONFIG_JSON_SDF}:input,sdf" -a "${XRAUDIO_CONFIG_JSON_OVC}:output,ovc" -a "${XRAUDIO_CONFIG_JSON_PPR}:input,ppr" -s "${XRAUDIO_CONFIG_JSON_SUB}" -a "${XRAUDIO_CONFIG_JSON_ADD}" -o xraudio_config.json
+   COMMAND python3 "${CMAKE_CURRENT_SOURCE_DIR}/scripts/vsdk_json_combine.py" -i ${CMAKE_CURRENT_SOURCE_DIR}/src/xr-audio/xraudio_config_default.json -a "${XRAUDIO_CONFIG_JSON_HAL}:hal" -a "${XRAUDIO_CONFIG_JSON_KWD}:input,kwd" -a "${XRAUDIO_CONFIG_JSON_EOS}:input,eos" -a "${XRAUDIO_CONFIG_JSON_DGA}:input,dga" -a "${XRAUDIO_CONFIG_JSON_SDF}:input,sdf" -a "${XRAUDIO_CONFIG_JSON_OVC}:output,ovc" -a "${XRAUDIO_CONFIG_JSON_PPR}:input,ppr" -s "${XRAUDIO_CONFIG_JSON_SUB}" -a "${XRAUDIO_CONFIG_JSON_ADD}" -o xraudio_config.json
    DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/xr-audio/xraudio_config_default.json
    VERBATIM)
 
 add_custom_command(
    OUTPUT xraudio_config.h
-   COMMAND python3 "${VSDK_UTILS_JSON_TO_HEADER}" -i xraudio_config.json -o xraudio_config.h -m 2
+   COMMAND python3 "${CMAKE_CURRENT_SOURCE_DIR}/scripts/vsdk_json_to_header.py" -i xraudio_config.json -o xraudio_config.h -m 2
    DEPENDS xraudio_config.json
    VERBATIM)
 
 add_custom_command(
    OUTPUT xrsr_config.json
-   COMMAND python3 "${VSDK_UTILS_JSON_COMBINE}" -i ${CMAKE_CURRENT_SOURCE_DIR}/src/xr-speech-router/xrsr_config_default.json -a "xraudio_config.json:xraudio" -s "${XRSR_CONFIG_JSON_SUB}" -a "${XRSR_CONFIG_JSON_ADD}" -o xrsr_config.json
+   COMMAND python3 "${CMAKE_CURRENT_SOURCE_DIR}/scripts/vsdk_json_combine.py" -i ${CMAKE_CURRENT_SOURCE_DIR}/src/xr-speech-router/xrsr_config_default.json -a "xraudio_config.json:xraudio" -s "${XRSR_CONFIG_JSON_SUB}" -a "${XRSR_CONFIG_JSON_ADD}" -o xrsr_config.json
    DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/xr-speech-router/xrsr_config_default.json xraudio_config.json
    VERBATIM)
 
 add_custom_command(
    OUTPUT xrsr_config.h
-   COMMAND python3 "${VSDK_UTILS_JSON_TO_HEADER}" -i xrsr_config.json -o xrsr_config.h -v "ws,http"
+   COMMAND python3 "${CMAKE_CURRENT_SOURCE_DIR}/scripts/vsdk_json_to_header.py" -i xrsr_config.json -o xrsr_config.h -v "ws,http"
    DEPENDS xrsr_config.json
    VERBATIM)
 
