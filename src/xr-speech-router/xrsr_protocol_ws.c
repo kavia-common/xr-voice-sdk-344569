@@ -32,6 +32,16 @@
 
 #define XRSR_HOSTNAME_VERIFY_POST_CHECK
 
+#ifdef WS_NOPOLL_PATCHES
+#define NOPOLL_CONN_SSL_HOST_VERIFY nopoll_conn_opts_ssl_host_verify
+#define NOPOLL_CONN_TLS_NEW         nopoll_conn_tls_new_auto
+#define NOPOLL_CONN_NEW             nopoll_conn_new_opts_auto
+#else
+#define NOPOLL_CONN_SSL_HOST_VERIFY nopoll_conn_opts_ssl_peer_verify
+#define NOPOLL_CONN_TLS_NEW         nopoll_conn_tls_new6
+#define NOPOLL_CONN_NEW             nopoll_conn_new_opts
+#endif
+
 static void xrsr_ws_event(xrsr_state_ws_t *ws, tStEventID id, bool from_state_handler);
 static void xrsr_ws_reset(xrsr_state_ws_t *ws);
 static void xrsr_ws_sm_init(xrsr_state_ws_t *ws);
@@ -211,7 +221,9 @@ void xrsr_ws_nopoll_log(noPollCtx * ctx, noPollDebugLevel level, const char * lo
 
    switch(level) {
       case NOPOLL_LEVEL_DEBUG:    { args.level = XLOG_LEVEL_DEBUG; break; }
+      #ifdef NOPOLL_LEVEL_INFO
       case NOPOLL_LEVEL_INFO:     { args.level = XLOG_LEVEL_INFO;  break; }
+      #endif
       case NOPOLL_LEVEL_WARNING:  { args.level = XLOG_LEVEL_WARN;  break; }
       case NOPOLL_LEVEL_CRITICAL: { args.level = XLOG_LEVEL_ERROR; break; }
       default:                    { args.level = XLOG_LEVEL_INFO;  break; }
@@ -469,10 +481,10 @@ bool xrsr_ws_connect_new(xrsr_state_ws_t *ws) {
       }
 
       const char *ptr_path = strchrnul(&ws->url[6], '/'); // skip over wss:// and locate next /
-      ws->obj_conn = nopoll_conn_tls_new_auto(ws->obj_ctx, nopoll_opts, url_parts->host, url_parts->port_str, NULL, ptr_path, NULL, origin);
+      ws->obj_conn = NOPOLL_CONN_TLS_NEW(ws->obj_ctx, nopoll_opts, url_parts->host, url_parts->port_str, NULL, ptr_path, NULL, origin);
    } else {
       const char *ptr_path = strchrnul(&ws->url[5], '/'); // skip over ws:// and locate next /
-      ws->obj_conn = nopoll_conn_new_opts_auto(ws->obj_ctx, nopoll_opts, url_parts->host, url_parts->port_str, NULL, ptr_path, NULL, origin);
+      ws->obj_conn = NOPOLL_CONN_NEW(ws->obj_ctx, nopoll_opts, url_parts->host, url_parts->port_str, NULL, ptr_path, NULL, origin);
    }
    
    if(ws->obj_conn == NULL) {
@@ -512,13 +524,13 @@ noPollConnOpts *xrsr_conn_opts_get(xrsr_state_ws_t *ws, const char *sat_token) {
    if(ws->prot == XRSR_PROTOCOL_WSS) {
       if(!ws->session_config_in.ws.host_verify) {
          XLOGD_WARN("hostname verification disabled");
-         nopoll_conn_opts_ssl_host_verify(nopoll_opts, nopoll_false);
+         NOPOLL_CONN_SSL_HOST_VERIFY(nopoll_opts, nopoll_false);
       } else {
          // Set host name verification option to validate that the certificate's Subject Alternative Name (SAN) or Subject CommonName (CN) matches the url's host name
          #ifdef XRSR_HOSTNAME_VERIFY_POST_CHECK
-         nopoll_conn_opts_ssl_host_verify(nopoll_opts, nopoll_false);
+         NOPOLL_CONN_SSL_HOST_VERIFY(nopoll_opts, nopoll_false);
          #else
-         nopoll_conn_opts_ssl_host_verify(nopoll_opts, nopoll_true);
+         NOPOLL_CONN_SSL_HOST_VERIFY(nopoll_opts, nopoll_true);
          #endif
       }
    }

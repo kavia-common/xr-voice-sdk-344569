@@ -22,6 +22,7 @@
 #define __XRSR_PROTOCOL_WS_H__
 
 #include <nopoll.h>
+#include "nopoll_private.h"
 #include "xr_sm_engine.h"
 #include <semaphore.h>
 
