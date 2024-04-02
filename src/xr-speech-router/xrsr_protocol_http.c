@@ -233,7 +233,7 @@ int _xrsr_http_timer_function(CURLM *multi, long timeout_ms, void *userp) {
 
 // END -- CURL callback functions
 
-void xrsr_protocol_handler_http(xrsr_src_t src, bool retry, bool user_initiated, xraudio_input_format_t xraudio_format, xraudio_keyword_detector_result_t *detector_result, const char* transcription_in, const char *audio_file_in, const uuid_t *uuid, bool low_latency, bool low_cpu_util) {
+void xrsr_protocol_handler_http(xrsr_src_t src, bool retry, bool user_initiated, xraudio_input_format_t xraudio_format, xraudio_keyword_detector_result_t *detector_result, xrsr_session_request_t input_format, const uuid_t *uuid, bool low_latency, bool low_cpu_util) {
     // This function kicks off the session
     xrsr_queue_msg_session_begin_t msg;
     msg.header.type     = XRSR_QUEUE_MSG_TYPE_SESSION_BEGIN;
@@ -252,15 +252,15 @@ void xrsr_protocol_handler_http(xrsr_src_t src, bool retry, bool user_initiated,
     }
     rdkx_timestamp_get_realtime(&msg.timestamp);
 
-    if(transcription_in != NULL) {
-       strncpy(msg.transcription_in, transcription_in, sizeof(msg.transcription_in)-1);
+    if(input_format.type == XRSR_SESSION_REQUEST_TYPE_TEXT && input_format.value.text.text != NULL) {
+       strncpy(msg.transcription_in, input_format.value.text.text, sizeof(msg.transcription_in)-1);
        msg.transcription_in[sizeof(msg.transcription_in)-1] = '\0';
     } else {
         msg.transcription_in[0] = '\0';
     }
 
-    if(audio_file_in != NULL) {
-        strncpy(msg.audio_file_in, audio_file_in, sizeof(msg.audio_file_in)-1);
+    if(input_format.type == XRSR_SESSION_REQUEST_TYPE_AUDIO_FILE && input_format.value.audio_file.path != NULL) {
+        strncpy(msg.audio_file_in, input_format.value.audio_file.path, sizeof(msg.audio_file_in)-1);
         msg.audio_file_in[sizeof(msg.audio_file_in)-1] = '\0';
     } else {
         msg.audio_file_in[0] = '\0';

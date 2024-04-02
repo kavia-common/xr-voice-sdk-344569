@@ -88,6 +88,16 @@ typedef enum {
 /// @brief XRSR session end reason types
 /// @details The session end reason enumeration indicates all the reasons why a voice session may end.
 typedef enum {
+   XRSR_SESSION_REQUEST_TYPE_TEXT        = 0, ///< Use a text string instead of audio input for the session
+   XRSR_SESSION_REQUEST_TYPE_AUDIO_FILE  = 1, ///< Use an audio file for the session
+   XRSR_SESSION_REQUEST_TYPE_AUDIO_FD    = 2, ///< Use an audio file descriptor for the session
+   XRSR_SESSION_REQUEST_TYPE_AUDIO_MIC   = 3, ///< Use audio from a microphone input for the session
+   XRSR_SESSION_REQUEST_TYPE_INVALID     = 4, ///< An invalid session request type
+} xrsr_session_request_type_t;
+
+/// @brief XRSR session end reason types
+/// @details The session end reason enumeration indicates all the reasons why a voice session may end.
+typedef enum {
    XRSR_SESSION_END_REASON_EOS                     = 0,  ///< End of speech detected in the source audio
    XRSR_SESSION_END_REASON_EOT                     = 1,  ///< End of text-only session
    XRSR_SESSION_END_REASON_DISCONNECT_REMOTE       = 2,  ///< Server ended the session
@@ -158,9 +168,10 @@ typedef enum {
    XRSR_AUDIO_FORMAT_PCM_32_BIT       = 1 << 1, ///< 32-bit PCM format
    XRSR_AUDIO_FORMAT_PCM_32_BIT_MULTI = 1 << 2, ///< 32-bit PCM format (multi-channel)
    XRSR_AUDIO_FORMAT_PCM_RAW          = 1 << 3, ///< Raw 32-bit PCM format (unprocessed)
-   XRSR_AUDIO_FORMAT_ADPCM            = 1 << 4, ///< ADPCM format
-   XRSR_AUDIO_FORMAT_OPUS             = 1 << 5, ///< OPUS format
-   XRSR_AUDIO_FORMAT_MAX              = 1 << 6  ///< The end of the audio format values (this must be the highest bit)
+   XRSR_AUDIO_FORMAT_ADPCM_95         = 1 << 4, ///< ADPCM format (95 byte packet size)
+   XRSR_AUDIO_FORMAT_ADPCM_100        = 1 << 5, ///< ADPCM format (100 byte packet size)
+   XRSR_AUDIO_FORMAT_OPUS             = 1 << 6, ///< OPUS format
+   XRSR_AUDIO_FORMAT_MAX              = 1 << 7  ///< The end of the audio format values (this must be the highest bit)
 } xrsr_audio_format_t;
 
 
@@ -250,6 +261,39 @@ typedef struct {
    xrsr_cert_x509_t x509;
    } cert;
 } xrsr_cert_t;
+
+typedef struct {
+   const char *text; ///< transcription input for a text-only session (no audio data streamed)
+} xrsr_request_text_t;
+
+typedef struct {
+   const char *path; ///< path to the audio file input for the session
+} xrsr_request_audio_file_t;
+
+/// @brief XRSR data read handler
+/// @details Callback function prototype for handling data read return values.
+/// @param[in] bytes_read The return value from data pipe read.
+/// @param[in] user_data The pointer to user data.
+/// @return The function has no return value.
+typedef void (*xrsr_input_data_read_cb_t)(int bytes_read, void *user_data);
+
+typedef struct {
+   int                       audio_fd;     ///< audio file descriptor input for the session
+   xrsr_audio_format_t       audio_format; ///< audio format transmitted over the fd
+   xrsr_input_data_read_cb_t callback;     ///< User callback to be called when input file descriptor is read (optional)
+   void *                    user_data;    ///< User data to be passed to callback handler (optional)
+} xrsr_request_audio_fd_t;
+
+/// @brief XRSR session request structure
+/// @details The session request data structure provides detailed information to be used in specifying input for a voice session.
+typedef struct {
+   xrsr_session_request_type_t type;
+   union {
+   xrsr_request_text_t       text;
+   xrsr_request_audio_file_t audio_file;
+   xrsr_request_audio_fd_t   audio_fd;
+   } value;
+} xrsr_session_request_t;
 
 /// @brief XRSR HTTP session configuration structure
 /// @details The HTTP session configuration data structure provides detailed information to be used in a connection using the HTTP/S protocols.
@@ -617,10 +661,20 @@ bool xrsr_route(const xrsr_route_t routes[]);
 /// @brief Requests a speech router session
 /// @details Requests to start a session manually by user pressing a button on the device or other means.
 /// @param[in] src Source type for the session
-/// @param[in] format Audio output format for the session
-/// @param[in] transcription_in transcription input for a text-only session (no audio data streamed)
+/// @param[in] output_format Audio output format for the session
+/// @param[in] input_format Input format for the session
+/// @param[in] uuid UUID for the session (optional)
+/// @param[in] low_latency Enables low latency mode if true, otherwise disables.
+/// @param[in] low_cpu_util Enables low cpu utilization mode if true, otherwise disables.
 /// @return The function returns true if successful or false otherwise.
-bool xrsr_session_request(xrsr_src_t src, xrsr_audio_format_t format, const char *transcription_in, const char *audio_file_in, const uuid_t *uuid, bool low_latency, bool low_cpu_util);
+bool xrsr_session_request(xrsr_src_t src, xrsr_audio_format_t output_format, xrsr_session_request_t input_format, const uuid_t *uuid, bool low_latency, bool low_cpu_util);
+
+/// @brief Updates the file descriptor for a speech router session
+/// @details Requests to update the file descriptor for a session that has been granted, but does not have the source file descriptor yet.
+/// @param[in] src Source type for the session
+/// @param[in] audio_file_fd audio file descriptor input for the session (optional)
+/// @return The function returns true if successful or false otherwise.
+bool xrsr_session_audio_fd_set(xrsr_src_t src, int audio_file_fd, xrsr_audio_format_t audio_format, xrsr_input_data_read_cb_t callback, void *user_data);
 
 /// @brief Sets keyword info for a speech router session
 /// @details Provides the keyword begin point and duration.
@@ -676,6 +730,12 @@ const char *xrsr_src_str(xrsr_src_t src);
 /// @param[in] type Result type
 /// @return The function returns a read-only string representation of the result type.
 const char *xrsr_result_str(xrsr_result_t type);
+
+/// @brief Convert enum to a string
+/// @details Returns a NULL-terminated string representation of the session end reason type.
+/// @param[in] type Session end reason type
+/// @return The function returns a read-only string representation of the session end reason type.
+const char *xrsr_session_request_type_str(xrsr_session_request_type_t type);
 
 /// @brief Convert enum to a string
 /// @details Returns a NULL-terminated string representation of the session end reason type.

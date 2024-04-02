@@ -1398,19 +1398,28 @@ void xrsr_msg_route_update(const xrsr_thread_params_t *params, xrsr_thread_state
    }
 }
 
-bool xrsr_session_request(xrsr_src_t src, xrsr_audio_format_t format, const char* transcription_in, const char *audio_file_in, const uuid_t *uuid, bool low_latency, bool low_cpu_util) {
-   if(transcription_in == NULL && audio_file_in == NULL && src != XRSR_SRC_MICROPHONE && src != XRSR_SRC_MICROPHONE_TAP) {
-      XLOGD_INFO("unsupported source <%s>", xrsr_src_str(src));
+bool xrsr_session_request(xrsr_src_t src, xrsr_audio_format_t output_format, xrsr_session_request_t input_format, const uuid_t *uuid, bool low_latency, bool low_cpu_util) {
+   if(input_format.type >= XRSR_SESSION_REQUEST_TYPE_INVALID) {
+      XLOGD_INFO("unsupported input format <%s>", xrsr_session_request_type_str(input_format.type));
       return(false);
    }
    xraudio_input_format_t xraudio_format;
    xraudio_format.container   = XRAUDIO_CONTAINER_NONE;
-   xraudio_format.encoding    = (format == XRSR_AUDIO_FORMAT_PCM_RAW) ? XRAUDIO_ENCODING_PCM_RAW : (format == XRSR_AUDIO_FORMAT_OPUS) ? XRAUDIO_ENCODING_OPUS : XRAUDIO_ENCODING_PCM;
+   xraudio_format.encoding    = (output_format == XRSR_AUDIO_FORMAT_PCM_RAW) ? XRAUDIO_ENCODING_PCM_RAW : (output_format == XRSR_AUDIO_FORMAT_OPUS) ? XRAUDIO_ENCODING_OPUS : XRAUDIO_ENCODING_PCM;
    xraudio_format.sample_rate = XRAUDIO_INPUT_DEFAULT_SAMPLE_RATE;
-   xraudio_format.sample_size = (format == XRSR_AUDIO_FORMAT_PCM_RAW || format == XRSR_AUDIO_FORMAT_PCM_32_BIT || format == XRSR_AUDIO_FORMAT_PCM_32_BIT_MULTI) ? XRAUDIO_INPUT_MAX_SAMPLE_SIZE : XRAUDIO_INPUT_DEFAULT_SAMPLE_SIZE;
-   xraudio_format.channel_qty = (format == XRSR_AUDIO_FORMAT_PCM_RAW || format == XRSR_AUDIO_FORMAT_PCM_32_BIT_MULTI) ? XRAUDIO_INPUT_MAX_CHANNEL_QTY : XRAUDIO_INPUT_DEFAULT_CHANNEL_QTY;
+   xraudio_format.sample_size = (output_format == XRSR_AUDIO_FORMAT_PCM_RAW || output_format == XRSR_AUDIO_FORMAT_PCM_32_BIT || output_format == XRSR_AUDIO_FORMAT_PCM_32_BIT_MULTI) ? XRAUDIO_INPUT_MAX_SAMPLE_SIZE : XRAUDIO_INPUT_DEFAULT_SAMPLE_SIZE;
+   xraudio_format.channel_qty = (output_format == XRSR_AUDIO_FORMAT_PCM_RAW || output_format == XRSR_AUDIO_FORMAT_PCM_32_BIT_MULTI) ? XRAUDIO_INPUT_MAX_CHANNEL_QTY : XRAUDIO_INPUT_DEFAULT_CHANNEL_QTY;
 
-   return(xrsr_xraudio_session_request(g_xrsr.xrsr_xraudio_object, src, xraudio_format, transcription_in, audio_file_in, uuid, low_latency, low_cpu_util));
+   return(xrsr_xraudio_session_request(g_xrsr.xrsr_xraudio_object, src, xraudio_format, input_format, uuid, low_latency, low_cpu_util));
+}
+
+bool xrsr_session_audio_fd_set(xrsr_src_t src, int fd, xrsr_audio_format_t audio_format, xrsr_input_data_read_cb_t callback, void *user_data) {
+   if(src != XRSR_SRC_RCU_PTT && src != XRSR_SRC_RCU_FF) {
+      XLOGD_ERROR("unsupported source <%s>", xrsr_src_str(src));
+      return(false);
+   }
+
+   return(xrsr_xraudio_input_source_fd_set(g_xrsr.xrsr_xraudio_object, src, fd, audio_format, callback, user_data));
 }
 
 bool xrsr_session_keyword_info_set(xrsr_src_t src, uint32_t keyword_begin, uint32_t keyword_duration) {
@@ -2695,7 +2704,7 @@ void xrsr_send_stream_data(xrsr_src_t src, uint8_t *buffer, uint32_t size)
    }
 }
 
-void xrsr_session_begin(xrsr_src_t src, bool user_initiated, xraudio_input_format_t xraudio_format, xraudio_keyword_detector_result_t *detector_result, const char *transcription_in, const char *audio_file_in, const uuid_t *uuid, bool low_latency, bool low_cpu_util) {
+void xrsr_session_begin(xrsr_src_t src, bool user_initiated, xraudio_input_format_t xraudio_format, xraudio_keyword_detector_result_t *detector_result, xrsr_session_request_t input_format, const uuid_t *uuid, bool low_latency, bool low_cpu_util) {
    if((uint32_t)src >= (uint32_t)XRSR_SRC_INVALID) {
       XLOGD_ERROR("invalid source <%s>", xrsr_src_str(src));
       return;
@@ -2709,7 +2718,7 @@ void xrsr_session_begin(xrsr_src_t src, bool user_initiated, xraudio_input_forma
          XLOGD_ERROR("no handler for source <%s> dst index <%u>", xrsr_src_str(src), dst_index);
          return;
       }
-      (*dst->handler)(src, false, user_initiated, xraudio_format, detector_result, transcription_in, audio_file_in, uuid, low_latency, low_cpu_util);
+      (*dst->handler)(src, false, user_initiated, xraudio_format, detector_result, input_format, uuid, low_latency, low_cpu_util);
    }
 }
 
@@ -2854,7 +2863,8 @@ bool xrsr_speech_stream_begin(const uuid_t uuid, xrsr_src_t src, uint32_t dst_in
             case XRSR_AUDIO_FORMAT_PCM_32_BIT_MULTI: { xraudio_format.encoding = XRAUDIO_ENCODING_PCM;     xraudio_format.sample_size = XRAUDIO_INPUT_MAX_SAMPLE_SIZE;     xraudio_format.channel_qty = XRAUDIO_INPUT_MAX_CHANNEL_QTY;     break; }
             case XRSR_AUDIO_FORMAT_PCM_RAW:          { xraudio_format.encoding = XRAUDIO_ENCODING_PCM_RAW; xraudio_format.sample_size = XRAUDIO_INPUT_MAX_SAMPLE_SIZE;     xraudio_format.channel_qty = XRAUDIO_INPUT_MAX_CHANNEL_QTY;     break; }
             // This forwards all ADPCM / OPUS as it's native format. If we need to change this, then xrsr_audio_format_t will need to support the different versions.
-            case XRSR_AUDIO_FORMAT_ADPCM:            { if(xraudio_format.encoding != XRAUDIO_ENCODING_ADPCM_XVP && xraudio_format.encoding != XRAUDIO_ENCODING_ADPCM_SKY) xraudio_format.encoding = XRAUDIO_ENCODING_ADPCM; break; }
+            case XRSR_AUDIO_FORMAT_ADPCM_95:
+            case XRSR_AUDIO_FORMAT_ADPCM_100:        { if(xraudio_format.encoding != XRAUDIO_ENCODING_ADPCM_XVP && xraudio_format.encoding != XRAUDIO_ENCODING_ADPCM_SKY) xraudio_format.encoding = XRAUDIO_ENCODING_ADPCM; break; }
             case XRSR_AUDIO_FORMAT_OPUS:             { if(xraudio_format.encoding != XRAUDIO_ENCODING_OPUS_XVP)  xraudio_format.encoding = XRAUDIO_ENCODING_OPUS;  break; }
             default: {
                xraudio_format.encoding = XRAUDIO_ENCODING_INVALID;

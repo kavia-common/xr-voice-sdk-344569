@@ -522,8 +522,11 @@ void xrsr_xraudio_keyword_detected(xrsr_xraudio_object_t object, xrsr_queue_msg_
 
    XLOGD_INFO("Keyword detected for source <%s>", xrsr_src_str(src));
 
+   xrsr_session_request_t input_format;
+   input_format.type = XRSR_SESSION_REQUEST_TYPE_AUDIO_MIC;
+
    // Call the appropriate handler based on the source
-   xrsr_session_begin(src, user_initiated, msg->xraudio_format, detector_result, NULL, NULL, uuid_is_null(msg->uuid) ? NULL : &msg->uuid, false, false);
+   xrsr_session_begin(src, user_initiated, msg->xraudio_format, detector_result, input_format, uuid_is_null(msg->uuid) ? NULL : &msg->uuid, false, false);
 }
 
 void xrsr_xraudio_keyword_detect_error(xrsr_xraudio_object_t object, xraudio_devices_input_t source) {
@@ -774,7 +777,7 @@ void xrsr_xraudio_stream_event(xraudio_devices_input_t source, audio_in_callback
    xrsr_queue_msg_push(xrsr_msgq_fd_get(), (const char *)&msg, sizeof(msg));
 }
 
-bool xrsr_xraudio_session_request(xrsr_xraudio_object_t object, xrsr_src_t src, xraudio_input_format_t xraudio_format, const char* transcription_in, const char *audio_file_in, const uuid_t *uuid, bool low_latency, bool low_cpu_util) {
+bool xrsr_xraudio_session_request(xrsr_xraudio_object_t object, xrsr_src_t src, xraudio_input_format_t xraudio_format, xrsr_session_request_t input_format, const uuid_t *uuid, bool low_latency, bool low_cpu_util) {
    xrsr_xraudio_obj_t *obj = (xrsr_xraudio_obj_t *)object;
 
    if(!xrsr_xraudio_object_is_valid(obj)) {
@@ -797,8 +800,35 @@ bool xrsr_xraudio_session_request(xrsr_xraudio_object_t object, xrsr_src_t src, 
       }
    }
 
-   xrsr_session_begin(src, true, xraudio_format, NULL, transcription_in, audio_file_in, uuid, low_latency, low_cpu_util);
+   if(input_format.type == XRSR_SESSION_REQUEST_TYPE_AUDIO_FD) { // Set the audio input format and file descriptor (even if not available yet)
+      if(!xrsr_xraudio_input_source_fd_set(object, src, input_format.value.audio_fd.audio_fd, input_format.value.audio_fd.audio_format, input_format.value.audio_fd.callback, input_format.value.audio_fd.user_data)) {
+         return(false);
+      }
+   }
 
+   xrsr_session_begin(src, true, xraudio_format, NULL, input_format, uuid, low_latency, low_cpu_util);
+
+   return(true);
+}
+
+bool xrsr_xraudio_input_source_fd_set(xrsr_xraudio_object_t object, xrsr_src_t src, int fd, xrsr_audio_format_t format, xrsr_input_data_read_cb_t callback, void *user_data) {
+   xrsr_xraudio_obj_t *obj = (xrsr_xraudio_obj_t *)object;
+
+   if(!xrsr_xraudio_object_is_valid(obj)) {
+      XLOGD_ERROR("invalid xrsr xraudio object");
+      return(false);
+   }
+   if(obj->xraudio_state != XRSR_XRAUDIO_STATE_OPENED) {
+      XLOGD_ERROR("invalid state <%s>", xrsr_xraudio_state_str(obj->xraudio_state));
+      return(false);
+   }
+
+   xraudio_result_t result = xraudio_source_fd_set(obj->xraudio_obj, xrsr_xrsr_src_to_xraudio(src), fd, xrsr_xrsr_format_to_xraudio(format), callback, user_data);
+   if(result != XRAUDIO_RESULT_OK) {
+      XLOGD_ERROR("unable to set fd <%s> format <%s> result <%s>", xraudio_result_str(result), xrsr_audio_format_str(format), xraudio_result_str(result));
+      return(false);
+   }
+   
    return(true);
 }
 
@@ -810,6 +840,16 @@ xrsr_src_t xrsr_xraudio_src_to_xrsr(xraudio_devices_input_t src) {
       default:                           return(XRSR_SRC_MICROPHONE);
    }
    return(XRSR_SRC_INVALID);
+}
+
+xraudio_devices_input_t xrsr_xrsr_src_to_xraudio(xrsr_src_t src) {
+   switch(src) {
+      case XRSR_SRC_RCU_PTT:        return(XRAUDIO_DEVICE_INPUT_PTT);
+      case XRSR_SRC_RCU_FF:         return(XRAUDIO_DEVICE_INPUT_FF);
+      case XRSR_SRC_MICROPHONE_TAP: return(XRAUDIO_DEVICE_INPUT_MIC_TAP);
+      default:                      return(XRAUDIO_DEVICE_INPUT_SINGLE);
+   }
+   return(XRAUDIO_DEVICE_INPUT_INVALID);
 }
 
 void xrsr_audio_stats_clear(xrsr_xraudio_stream_t *stream) {
@@ -1057,9 +1097,12 @@ xrsr_audio_format_t xrsr_xraudio_format_to_xrsr(xraudio_input_format_t format) {
          break;
       }
       case XRAUDIO_ENCODING_ADPCM:
-      case XRAUDIO_ENCODING_ADPCM_XVP:
+      case XRAUDIO_ENCODING_ADPCM_XVP: {
+         ret = XRSR_AUDIO_FORMAT_ADPCM_95;
+         break;
+      }
       case XRAUDIO_ENCODING_ADPCM_SKY: {
-         ret = XRSR_AUDIO_FORMAT_ADPCM;
+         ret = XRSR_AUDIO_FORMAT_ADPCM_100;
          break;
       }
       default: {
@@ -1067,4 +1110,24 @@ xrsr_audio_format_t xrsr_xraudio_format_to_xrsr(xraudio_input_format_t format) {
       }
    }
    return(ret);
+}
+
+xraudio_input_format_t xrsr_xrsr_format_to_xraudio(xrsr_audio_format_t format) {
+   xraudio_input_format_t xraudio_format;
+   xraudio_format.container   = XRAUDIO_CONTAINER_NONE;
+   xraudio_format.encoding    = XRAUDIO_ENCODING_PCM;
+   xraudio_format.sample_rate = 16000;
+   xraudio_format.sample_size = 2;
+   xraudio_format.channel_qty = 1;
+
+   switch(format) {
+      case XRSR_AUDIO_FORMAT_PCM_32_BIT:       { xraudio_format.sample_size = 4; break; }
+      case XRSR_AUDIO_FORMAT_PCM_32_BIT_MULTI: { xraudio_format.sample_size = 4; break; }
+      case XRSR_AUDIO_FORMAT_ADPCM_95:         { xraudio_format.encoding = XRAUDIO_ENCODING_ADPCM_XVP; break; }
+      case XRSR_AUDIO_FORMAT_ADPCM_100:        { xraudio_format.encoding = XRAUDIO_ENCODING_ADPCM_SKY; break; }
+      case XRSR_AUDIO_FORMAT_OPUS:             { xraudio_format.encoding = XRAUDIO_ENCODING_OPUS; break; }
+      default:                                 { break; }
+
+   }
+   return(xraudio_format);
 }

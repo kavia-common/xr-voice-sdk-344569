@@ -88,8 +88,6 @@ typedef enum {
 // Input capabilities
 #define XRAUDIO_CAPS_INPUT_NONE             (0x0000)
 #define XRAUDIO_CAPS_INPUT_LOCAL            (0x0001) // Source is from local microphone in 16-bit PCM format
-#define XRAUDIO_CAPS_INPUT_PTT              (0x0002) // Source is from PTT remote
-#define XRAUDIO_CAPS_INPUT_FF               (0x0004) // Source is from FF remote
 #define XRAUDIO_CAPS_INPUT_SELECT           (0x0008) // Supports calling select on input fd
 #define XRAUDIO_CAPS_INPUT_LOCAL_32_BIT     (0x0010) // Source is from local microphone in 32-bit PCM format
 #define XRAUDIO_CAPS_INPUT_EOS_DETECTION    (0x0020) // Source supports EOS detection
@@ -219,6 +217,8 @@ bool              xraudio_hal_thread_poll(void);
 typedef void * xraudio_hal_input_obj_t;
 typedef void * xraudio_hal_output_obj_t;
 
+typedef void (*xraudio_hal_input_data_read_cb_t)(int bytes_sent, void *user_data);
+
 xraudio_hal_input_obj_t  xraudio_hal_input_open(xraudio_hal_obj_t hal_obj, xraudio_devices_input_t device, xraudio_input_format_t format, xraudio_device_input_configuration_t *configuration);
 void                     xraudio_hal_input_close(xraudio_hal_input_obj_t obj);
 uint32_t                 xraudio_hal_input_buffer_size_get(xraudio_hal_input_obj_t obj);
@@ -228,6 +228,7 @@ bool                     xraudio_hal_input_focus(xraudio_hal_input_obj_t obj, xr
 bool                     xraudio_hal_input_stats(xraudio_hal_input_obj_t obj, xraudio_hal_input_stats_t *input_stats, bool reset);
 bool                     xraudio_hal_input_detection(xraudio_hal_input_obj_t obj, uint32_t chan, bool *ignore);
 bool                     xraudio_hal_input_eos_cmd(xraudio_hal_input_obj_t obj, xraudio_eos_cmd_t cmd, uint32_t chan);
+bool                     xraudio_hal_input_stream_params_get(xraudio_hal_input_obj_t obj, xraudio_hal_stream_params_t *stream_params);
 bool                     xraudio_hal_input_stream_start_set(xraudio_hal_input_obj_t obj, uint32_t start_sample);
 bool                     xraudio_hal_input_keyword_detector_reset(xraudio_hal_input_obj_t obj);
 bool                     xraudio_hal_input_test_mode(xraudio_hal_input_obj_t obj, bool enable);

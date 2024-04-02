@@ -325,6 +325,7 @@ const char *xraudio_result_str(xraudio_result_t type) {
       case XRAUDIO_RESULT_ERROR_CAPTURE:        return("CAPTURE");
       case XRAUDIO_RESULT_ERROR_MIC_OPEN:       return("MIC_OPEN_ERROR");
       case XRAUDIO_RESULT_ERROR_DISABLED:       return("DISABLED");
+      case XRAUDIO_RESULT_ERROR_IN_USE:         return("IN_USE");
       case XRAUDIO_RESULT_ERROR_INVALID:        return("INVALID");
    }
    return(xraudio_invalid_return(type));
@@ -401,6 +402,7 @@ const char *xraudio_main_queue_msg_type_str(xraudio_main_queue_msg_type_t type) 
       case XRAUDIO_MAIN_QUEUE_MSG_TYPE_PRIVACY_MODE:                    return("PRIVACY_MODE");
       case XRAUDIO_MAIN_QUEUE_MSG_TYPE_PRIVACY_MODE_GET:                return("PRIVACY_MODE_GET");
       case XRAUDIO_MAIN_QUEUE_MSG_TYPE_CAPTURE_PARAMS_SET:              return("CAPTURE_PARAMS_SET");
+      case XRAUDIO_MAIN_QUEUE_MSG_TYPE_INPUT_SOURCE_FD_SET:             return("INPUT_SOURCE_FD_SET");
       case XRAUDIO_MAIN_QUEUE_MSG_TYPE_INVALID:                         return("INVALID");
    }
    return(xraudio_invalid_return(type));
@@ -420,6 +422,7 @@ const char *xraudio_rsrc_queue_msg_type_str(xraudio_rsrc_queue_msg_type_t type) 
 }
 #endif
 
+#ifdef XRAUDIO_OUTPUT_ENABLED
 const char *xraudio_output_state_str(xraudio_output_state_t type) {
    switch(type) {
       case XRAUDIO_OUTPUT_STATE_CREATED: return("CREATED");
@@ -430,6 +433,7 @@ const char *xraudio_output_state_str(xraudio_output_state_t type) {
    }
    return(xraudio_invalid_return(type));
 }
+#endif
 
 const char *xraudio_input_state_str(xraudio_input_state_t type) {
    switch(type) {
@@ -598,20 +602,6 @@ const char *xraudio_capabilities_input_str(uint16_t type) {
 
    if(type & XRAUDIO_CAPS_INPUT_LOCAL) {
       strlcat(str, "LOCAL_16_BIT", sizeof(str));
-   }
-   if(type & XRAUDIO_CAPS_INPUT_PTT) {
-      if(str[0] != '\0') {
-         strlcat(str, ", PTT", sizeof(str));
-      } else {
-         strlcat(str, "PTT", sizeof(str));
-      }
-   }
-   if(type & XRAUDIO_CAPS_INPUT_FF) {
-      if(str[0] != '\0') {
-         strlcat(str, ", FF", sizeof(str));
-      } else {
-         strlcat(str, "FF", sizeof(str));
-      }
    }
    if(type & XRAUDIO_CAPS_INPUT_SELECT) {
       if(str[0] != '\0') {

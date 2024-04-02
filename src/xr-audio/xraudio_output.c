@@ -90,7 +90,7 @@ static void             xraudio_output_stats_timing_print(xraudio_output_obj_t *
 static void             xraudio_output_close_locked(xraudio_output_obj_t *obj);
 static xraudio_result_t xraudio_output_stop_locked(xraudio_output_obj_t *obj);
 
-xraudio_output_object_t xraudio_output_object_create(xraudio_hal_obj_t hal_obj, uint8_t user_id, int msgq, uint16_t capabilities, xraudio_hal_dsp_config_t dsp_config, json_t* json_obj_output) {
+xraudio_output_object_t xraudio_output_object_create(xraudio_hal_obj_t hal_obj, uint8_t user_id, int msgq, uint16_t capabilities, xraudio_hal_dsp_config_t *dsp_config, json_t* json_obj_output) {
    xraudio_output_obj_t *obj = (xraudio_output_obj_t *)malloc(sizeof(xraudio_output_obj_t));
 #ifdef XRAUDIO_EOS_ENABLED
    json_t *jeos_config = NULL;
@@ -126,7 +126,7 @@ xraudio_output_object_t xraudio_output_object_create(xraudio_hal_obj_t hal_obj, 
    obj->volume_right         = XRAUDIO_VOLUME_NOM;
    obj->volume_mono_cur      = XRAUDIO_VOLUME_NOM;
    obj->play_bumper          = 0;
-   obj->dsp_config           = dsp_config;
+   obj->dsp_config           = *dsp_config;
    #ifdef XRAUDIO_EOS_ENABLED
    if(NULL == json_obj_output) {
       XLOGD_INFO("json_obj_output is null, using defaults");
@@ -1009,130 +1009,6 @@ long xraudio_output_container_header_parse(xraudio_output_obj_t *obj, xraudio_co
    }
 
    return(xraudio_container_header_parse_wave(fd, header, size, &obj->format, data_length));
-}
-
-int32_t xraudio_container_header_parse_wave(int fd, const uint8_t *header, uint32_t size, xraudio_output_format_t *format, uint32_t *data_length) {
-   long data_offset = 0;
-   *data_length = 0;
-   uint8_t file_data[WAVE_HEADER_SIZE_MIN];
-
-   if(format == NULL) {
-      XLOGD_ERROR("Invalid format parameter");
-      return(-1);
-   }
-
-   if(fd >= 0) {
-      header = file_data;
-      if(lseek(fd, 0, SEEK_CUR) < 0) {
-         int errsv = errno;
-         XLOGD_ERROR("Unable to seek <%s>", strerror(errsv));
-         return(-1);
-      }
-      // Read the RIFF Header
-      if(12 != read(fd, file_data, 12)) {
-         int errsv = errno;
-         XLOGD_ERROR("Unable to read header RIFF <%s>", strerror(errsv));
-         return(-1);
-      }
-   }
-
-   if(strncmp((const char *)header, "RIFF", 4) != 0) {
-      XLOGD_ERROR("Invalid wave header - RIFF <%c%c%c%c>", header[0], header[1], header[2], header[3]);
-      return(-1);
-   }
-   unsigned long riff_length = (header[7] << 24) | (header[6] << 16) | (header[5] << 8) | header[4];
-
-   if(strncmp((const char *)&header[8], "WAVE", 4) != 0) {
-      XLOGD_ERROR("Invalid wave header - WAVE <%c%c%c%c>", header[8], header[9], header[10], header[11]);
-      return(-1);
-   }
-   riff_length -= 4;
-
-   unsigned long subchunks_length = 0;
-   bool has_fmt  = false;
-   bool has_data = false;
-
-   while(subchunks_length < riff_length - 1) {
-      const uint8_t *subchunk_start;
-
-      XLOGD_DEBUG("subchunks_length %lu riff length %lu", subchunks_length, riff_length);
-
-      if(fd < 0) {
-         subchunk_start = &header[subchunks_length + 12];
-      } else {
-         subchunk_start = file_data;
-         // Read the subchunk Header
-         if(8 != read(fd, file_data, 8)) {
-            int errsv = errno;
-            XLOGD_ERROR("Unable to read header <%s>", strerror(errsv));
-            return(-1);
-         }
-      }
-      // Get next chunk length
-      uint32_t subchunk_length = (subchunk_start[7] << 24) | (subchunk_start[6] << 16) | (subchunk_start[5] << 8) | subchunk_start[4];
-      if((strncmp((const char *)subchunk_start, "fmt ", 4) == 0)) { // Handle required fmt chunk
-         has_fmt = true;
-         if(fd >= 0) { // Read the subchunk body
-            if(subchunk_length + 8 > sizeof(file_data)) {
-               XLOGD_ERROR("Unable to read fmt subchunk body");
-               return(-1);
-            }
-            if(subchunk_length != read(fd, &file_data[8], subchunk_length)) {
-               int errsv = errno;
-               XLOGD_ERROR("Unable to read fmt subchunk body <%s>", strerror(errsv));
-               return(-1);
-            }
-         }
-
-         uint16_t audio_format    = (subchunk_start[9] << 8)   | subchunk_start[8];
-         uint16_t num_channels    = (subchunk_start[11] << 8)  | subchunk_start[10];
-         uint32_t sample_rate     = (subchunk_start[15] << 24) | (subchunk_start[14] << 16) | (subchunk_start[13] << 8) | subchunk_start[12];
-         uint16_t bits_per_sample = (subchunk_start[23] << 8)  | subchunk_start[22];
-         if(audio_format != 1 || bits_per_sample != 16 || num_channels == 0 || num_channels > 2) {
-            XLOGD_ERROR("Unsupported wave params - format <%d> channel qty <%u> bits per sample <%u>", audio_format, num_channels, bits_per_sample);
-            return(-1);
-         } else {
-            format->channel_qty = num_channels;
-            format->sample_rate = sample_rate;
-            format->sample_size = bits_per_sample / 8;
-            format->encoding    = XRAUDIO_ENCODING_PCM;
-         }
-
-      } else if((strncmp((const char *)subchunk_start, "INFO", 4) == 0)) { // Handle optional INFO chunk
-         XLOGD_DEBUG("INFO Chunk length %u", subchunk_length);
-         if(fd >= 0 && lseek(fd, subchunk_length, SEEK_CUR) < 0) {
-            int errsv = errno;
-            XLOGD_ERROR("Unable to seek <%s>", strerror(errsv));
-            return(-1);
-         }
-      } else if((strncmp((const char *)subchunk_start, "data", 4) == 0)) { // Check for data chunk
-         has_data = true;
-         data_offset  = subchunks_length + 20;
-         *data_length = subchunk_length;
-         XLOGD_DEBUG("data Chunk length %lu offset %ld", subchunk_length, data_offset);
-         if(fd >= 0 && lseek(fd, subchunk_length, SEEK_CUR) < 0) {
-            int errsv = errno;
-            XLOGD_ERROR("Unable to seek <%s>", strerror(errsv));
-            return(-1);
-         }
-      } else { // Unhandled chunk
-         XLOGD_DEBUG("%c%c%c%c Chunk length %u", subchunk_start[0], subchunk_start[1], subchunk_start[2], subchunk_start[3], subchunk_length);
-         if(fd >= 0 && lseek(fd, subchunk_length, SEEK_CUR) < 0) {
-            int errsv = errno;
-            XLOGD_ERROR("Unable to seek <%s>", strerror(errsv));
-            return(-1);
-         }
-      }
-      subchunks_length += subchunk_length + 8;
-   }
-
-   if(!has_fmt || !has_data) {
-      XLOGD_ERROR("Invalid wave file - missing fmt or data subchunk");
-      return(-1);
-   }
-
-   XLOGD_INFO("encoding <%s> sample rate %u Hz size %u-bit %s", xraudio_encoding_str(format->encoding), format->sample_rate, format->sample_size * 8, xraudio_channel_qty_str(format->channel_qty));
-   return(data_offset);
 }
 
 void xraudio_output_statistics_clear(xraudio_output_object_t object, uint32_t statistics) {

@@ -60,12 +60,13 @@ set(XRAUDIO_CONFIG_JSON_PPR, "" CACHE FILEPATH "xraudio config ppr")
 set(XRAUDIO_CONFIG_JSON_SUB, "" CACHE FILEPATH "xraudio config sub")
 set(XRAUDIO_CONFIG_JSON_ADD, "" CACHE FILEPATH "xraudio config add")
 
-option(XRAUDIO_KWD_ENABLED,  "xraudio keyword detector" OFF)
-option(XRAUDIO_EOS_ENABLED,  "xraudio end of speech"    OFF)
-option(XRAUDIO_DGA_ENABLED,  "xraudio dynamic gain"     OFF)
-option(XRAUDIO_SDF_ENABLED,  "xraudio sound focus"      OFF)
-option(XRAUDIO_OVC_ENABLED,  "xraudio ovc"              OFF)
-option(XRAUDIO_PPR_ENABLED,  "xraudio pre-processing"   OFF)
+option(XRAUDIO_KWD_ENABLED,    "xraudio keyword detector" OFF)
+option(XRAUDIO_EOS_ENABLED,    "xraudio end of speech"    OFF)
+option(XRAUDIO_DGA_ENABLED,    "xraudio dynamic gain"     OFF)
+option(XRAUDIO_SDF_ENABLED,    "xraudio sound focus"      OFF)
+option(XRAUDIO_OVC_ENABLED,    "xraudio ovc"              OFF)
+option(XRAUDIO_PPR_ENABLED,    "xraudio pre-processing"   OFF)
+option(XRAUDIO_OUTPUT_ENABLED, "xraudio output"           OFF)
 
 option(XLOG_CURTAIL_ENABLED, "xlog curtail"             OFF)
 
@@ -79,6 +80,11 @@ target_include_directories(xr-voice-sdk PUBLIC
                            ${CMAKE_CURRENT_BINARY_DIR}
                            ./
                            ./src/
+                           ./src/xr-mq/
+                           ./src/xr-fdc/
+                           ./src/xr-timestamp/
+                           ./src/xr-timer/
+                           ./src/xr-audio/
                            ./src/xr-sm-engine/
                            ./src/xr-speech-router/
                            ./src/xr-speech-vrex/
@@ -114,7 +120,6 @@ target_sources(xr-voice-sdk PUBLIC
                xrsv_ws_nextgen_tv_control.c
                src/xr-audio/xraudio.c
                src/xr-audio/xraudio_input.c
-               src/xr-audio/xraudio_output.c
                src/xr-audio/xraudio_thread.c
                src/xr-audio/xraudio_utils.c
                src/xr-audio/xraudio_atomic.c)
@@ -123,7 +128,7 @@ target_compile_options(xr-voice-sdk PUBLIC -fPIC -rdynamic -Wall -Werror)
 
 target_compile_definitions(xr-voice-sdk PUBLIC _REENTRANT _POSIX_C_SOURCE=200809L _GNU_SOURCE)
 
-target_link_libraries(xr-voice-sdk c bsd m pthread anl rdkversion uuid jansson xraudio-hal)
+target_link_libraries(xr-voice-sdk c bsd m pthread anl rdkversion uuid jansson)
 
 #CFLAGS_append = " -std=c11 -fPIC -D_REENTRANT -D_POSIX_C_SOURCE=200809L -D_GNU_SOURCE -Wall -Werror -rdynamic"
 
@@ -203,6 +208,7 @@ endif()
 
 if(XRAUDIO_KWD_ENABLED)
    target_compile_definitions(xr-voice-sdk PUBLIC XRAUDIO_KWD_ENABLED)
+   target_link_libraries(xr-voice-sdk xraudio-ffv-hal)
    target_link_libraries(xr-voice-sdk xraudio-kwd)
 endif()
 
@@ -229,6 +235,11 @@ endif()
 if(XRAUDIO_PPR_ENABLED)
    target_compile_definitions(xr-voice-sdk PUBLIC XRAUDIO_PPR_ENABLED)
    target_link_libraries(xr-voice-sdk xraudio-ppr)
+endif()
+
+if(XRAUDIO_OUTPUT_ENABLED)
+   target_compile_definitions(xr-voice-sdk PUBLIC XRAUDIO_OUTPUT_ENABLED)
+   target_sources(xr-voice-sdk PUBLIC src/xr-audio/xraudio_output.c)
 endif()
 
 if(RDK_PLATFORM_TV)

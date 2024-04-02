@@ -49,7 +49,9 @@
 #ifdef XRAUDIO_PPR_ENABLED
 #include "xraudio_ppr.h"
 #endif
+#ifdef XRAUDIO_OUTPUT_ENABLED
 #include "xraudio_output.h"
+#endif
 #include "xraudio_input.h"
 
 #define XLOG_MODULE_ID XLOG_MODULE_ID_XRAUDIO
@@ -106,7 +108,8 @@ typedef enum {
    XRAUDIO_MAIN_QUEUE_MSG_TYPE_PRIVACY_MODE                    = 21,
    XRAUDIO_MAIN_QUEUE_MSG_TYPE_PRIVACY_MODE_GET                = 22,
    XRAUDIO_MAIN_QUEUE_MSG_TYPE_CAPTURE_PARAMS_SET              = 23,
-   XRAUDIO_MAIN_QUEUE_MSG_TYPE_INVALID                         = 24,
+   XRAUDIO_MAIN_QUEUE_MSG_TYPE_INPUT_SOURCE_FD_SET             = 24,
+   XRAUDIO_MAIN_QUEUE_MSG_TYPE_INVALID                         = 25,
 } xraudio_main_queue_msg_type_t;
 
 #ifdef XRAUDIO_RESOURCE_MGMT
@@ -154,13 +157,17 @@ typedef struct {
    xr_mq_t                           msgq;
    sem_t *                           semaphore;
    xraudio_input_object_t            obj_input;
+   #ifdef XRAUDIO_OUTPUT_ENABLED
    xraudio_output_object_t           obj_output;
+   json_t*                           json_obj_output;
+   #endif
+   #ifdef XRAUDIO_KWD_ENABLED
    xraudio_hal_obj_t                 hal_obj;
    xraudio_hal_input_obj_t           hal_input_obj;
+   xraudio_hal_dsp_config_t          dsp_config;
+   #endif
    xraudio_internal_capture_params_t internal_capture_params;
    json_t*                           json_obj_input;
-   json_t*                           json_obj_output;
-   xraudio_hal_dsp_config_t          dsp_config;
 } xraudio_main_thread_params_t;
 
 #ifdef XRAUDIO_RESOURCE_MGMT
@@ -397,6 +404,17 @@ typedef struct {
    sem_t *                           semaphore;
    xraudio_result_t *                result;
 } xraudio_main_queue_msg_capture_params_set_t;
+
+typedef struct {
+   xraudio_main_queue_msg_header_t   header;
+   xraudio_devices_input_t           source;
+   xraudio_input_format_t            format;
+   int                               fd;
+   xraudio_input_data_read_cb_t      callback;
+   void *                            user_data;
+   sem_t *                           semaphore;
+   xraudio_result_t *                result;
+} xraudio_main_queue_msg_input_source_fd_set_t;
 
 #ifdef __cplusplus
 extern "C" {

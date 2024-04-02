@@ -274,8 +274,10 @@ struct xraudio_session_record_inst_t {
    uint32_t                       eos_end_of_wake_word_samples;
    bool                           use_hal_eos;
    bool                           eos_hal_cmd_pending;
+   #ifdef XRAUDIO_KWD_ENABLED
    bool                           raw_mic_enable;
    uint32_t                       raw_mic_frame_skip;
+   #endif
 
    xraudio_capture_instance_t     capture_internal;
 };
@@ -283,7 +285,6 @@ struct xraudio_session_record_inst_t {
 struct xraudio_session_record_t {
    bool                           recording;
    uint8_t                        pcm_bit_qty;
-   int                            fd;
    xraudio_input_format_t         format_in;
    uint32_t                       timeout;
    xraudio_handler_unpack_t       handler_unpack;
@@ -310,7 +311,6 @@ struct xraudio_session_record_t {
    bool                           first_read_complete;
    #endif
    int                            external_fd;
-   xraudio_hal_input_obj_t        external_obj_hal;
    uint8_t                        external_frame_group_qty;
    uint8_t                        external_frame_group_index;
    uint32_t                       external_frame_size_in;
@@ -319,15 +319,21 @@ struct xraudio_session_record_t {
    xraudio_input_format_t         external_format;
    uint32_t                       external_data_len;
    uint32_t                       external_frame_bytes_read;
+   xraudio_input_data_read_cb_t   external_callback;
+   void *                         external_user_data;
    int8_t                         input_aop_adjust_shift;
    float                          input_aop_adjust_dB;
+   #ifdef XRAUDIO_KWD_ENABLED
+   int                            fd;
    bool                           raw_mic_enable;
+   #endif
    uint8_t *                      hal_mic_frame_ptr;
    uint32_t                       hal_mic_frame_size;
 
    xraudio_session_record_inst_t  instances[XRAUDIO_INPUT_SESSION_GROUP_QTY];
 };
 
+#ifdef XRAUDIO_OUTPUT_ENABLED
 typedef struct {
    xraudio_hal_output_obj_t  hal_output_obj;
    bool                      playing;
@@ -354,6 +360,7 @@ typedef struct {
    bool                      first_write_complete;
    #endif
 } xraudio_session_playback_t;
+#endif
 
 typedef struct {
    #ifdef XRAUDIO_DECODE_ADPCM
@@ -370,7 +377,9 @@ typedef struct {
    rdkx_timer_object_t          timer_obj;
    rdkx_timer_id_t              timer_id_frame;
    xraudio_session_record_t     record;
+   #ifdef XRAUDIO_OUTPUT_ENABLED
    xraudio_session_playback_t   playback;
+   #endif
    xraudio_decoders_t           decoders;
 } xraudio_thread_state_t;
 
@@ -398,20 +407,26 @@ typedef struct {
 
 typedef void (*xraudio_msg_handler_t)(xraudio_thread_state_t *state, void *msg);
 
+#if defined(XRAUDIO_KWD_ENABLED) || defined(XRAUDIO_OUTPUT_ENABLED)
 static void timer_frame_process(void *data);
+#endif
+
+#ifdef XRAUDIO_KWD_ENABLED
 static void xraudio_process_mic_data(xraudio_main_thread_params_t *params, xraudio_session_record_t *session, unsigned long *timeout);
 static void xraudio_process_mic_error(xraudio_session_record_t *session);
+static void xraudio_unpack_mono_int16(xraudio_session_record_t *session, void *buffer_in, xraudio_audio_group_int16_t *audio_group_int16, xraudio_audio_group_float_t *audio_group_fp32, uint32_t frame_group_index, uint32_t sample_qty_frame);
+static void xraudio_unpack_mono_int32(xraudio_session_record_t *session, void *buffer_in, xraudio_audio_group_int16_t *audio_group_int16, xraudio_audio_group_float_t *audio_group_fp32, uint32_t frame_group_index, uint32_t sample_qty_frame);
+static void xraudio_unpack_multi_int16(xraudio_session_record_t *session, void *buffer_in, uint8_t chan_qty, xraudio_audio_group_int16_t *audio_group_int16, xraudio_audio_group_float_t *audio_group_fp32, uint32_t frame_group_index, uint32_t sample_qty_frame);
+static void xraudio_unpack_multi_int32(xraudio_session_record_t *session, void *buffer_in, uint8_t chan_qty, xraudio_audio_group_int16_t *audio_group_int16, xraudio_audio_group_float_t *audio_group_fp32, uint32_t frame_group_index, uint32_t sample_qty_frame);
+#endif
+
 static void xraudio_process_input_external_data(xraudio_main_thread_params_t *params, xraudio_session_record_t *session, xraudio_decoders_t *decoders);
+static ssize_t xraudio_external_fd_read(xraudio_session_record_t *session, void *buf, size_t count);
 static void xraudio_in_flush(xraudio_devices_input_t source, xraudio_main_thread_params_t *params, xraudio_session_record_t *session, xraudio_session_record_inst_t *instance);
 static int  xraudio_in_write_to_file(xraudio_devices_input_t source, xraudio_main_thread_params_t *params, xraudio_session_record_t *session, xraudio_session_record_inst_t *instance);
 static int  xraudio_in_write_to_memory(xraudio_devices_input_t source, xraudio_main_thread_params_t *params, xraudio_session_record_t *session, xraudio_session_record_inst_t *instance);
 static int  xraudio_in_write_to_pipe(xraudio_devices_input_t source, xraudio_main_thread_params_t *params, xraudio_session_record_t *session, xraudio_session_record_inst_t *instance);
 static int  xraudio_in_write_to_user(xraudio_devices_input_t source, xraudio_main_thread_params_t *params, xraudio_session_record_t *session, xraudio_session_record_inst_t *instance);
-
-static void xraudio_unpack_mono_int16(xraudio_session_record_t *session, void *buffer_in, xraudio_audio_group_int16_t *audio_group_int16, xraudio_audio_group_float_t *audio_group_fp32, uint32_t frame_group_index, uint32_t sample_qty_frame);
-static void xraudio_unpack_mono_int32(xraudio_session_record_t *session, void *buffer_in, xraudio_audio_group_int16_t *audio_group_int16, xraudio_audio_group_float_t *audio_group_fp32, uint32_t frame_group_index, uint32_t sample_qty_frame);
-static void xraudio_unpack_multi_int16(xraudio_session_record_t *session, void *buffer_in, uint8_t chan_qty, xraudio_audio_group_int16_t *audio_group_int16, xraudio_audio_group_float_t *audio_group_fp32, uint32_t frame_group_index, uint32_t sample_qty_frame);
-static void xraudio_unpack_multi_int32(xraudio_session_record_t *session, void *buffer_in, uint8_t chan_qty, xraudio_audio_group_int16_t *audio_group_int16, xraudio_audio_group_float_t *audio_group_fp32, uint32_t frame_group_index, uint32_t sample_qty_frame);
 
 #ifdef XRAUDIO_KWD_ENABLED
 static void     xraudio_keyword_detector_init(xraudio_keyword_detector_t *detector, json_t* jkwd_config);
@@ -427,13 +442,16 @@ static bool     xraudio_in_pre_detection_chunks(xraudio_keyword_detector_chan_t 
 static void xraudio_keyword_detector_session_disarm(xraudio_keyword_detector_t *detector);
 static void xraudio_keyword_detector_session_arm(xraudio_keyword_detector_t *detector, keyword_callback_t callback, void *cb_param, xraudio_keyword_sensitivity_t sensitivity);
 static bool xraudio_keyword_detector_session_is_armed(xraudio_keyword_detector_t *detector);
-static void xraudio_keyword_detector_session_event(xraudio_keyword_detector_t *detector, xraudio_devices_input_t source, const uuid_t *uuid, keyword_callback_event_t event, xraudio_keyword_detector_result_t *detector_result, xraudio_input_format_t format);
 
 static void xraudio_eos_detector_init(xraudio_eos_detector_t *detector);
 static void xraudio_eos_detector_term(xraudio_eos_detector_t *detector);
 
+#ifdef XRAUDIO_KWD_ENABLED
+static void xraudio_keyword_detector_session_event(xraudio_keyword_detector_t *detector, xraudio_devices_input_t source, const uuid_t *uuid, keyword_callback_event_t event, xraudio_keyword_detector_result_t *detector_result, xraudio_input_format_t format);
 static void xraudio_in_sound_intensity_transfer(xraudio_main_thread_params_t *params, xraudio_session_record_t *session);
+#endif
 
+#ifdef XRAUDIO_OUTPUT_ENABLED
 static void xraudio_process_spkr_data(xraudio_main_thread_params_t *params, xraudio_session_playback_t *session, unsigned long frame_size, unsigned long *timeout, rdkx_timestamp_t *timestamp_sync);
 static int  xraudio_out_write_from_file(xraudio_main_thread_params_t *params, xraudio_session_playback_t *session, unsigned long frame_size);
 static int  xraudio_out_write_from_memory(xraudio_main_thread_params_t *params, xraudio_session_playback_t *session, unsigned long frame_size);
@@ -442,6 +460,7 @@ static int  xraudio_out_write_from_user(xraudio_main_thread_params_t *params, xr
 static int  xraudio_out_write_silence(xraudio_main_thread_params_t *params, xraudio_session_playback_t *session, unsigned long frame_size);
 static void xraudio_out_sound_intensity_transfer(xraudio_main_thread_params_t *params, xraudio_session_playback_t *session);
 static int  xraudio_out_write_hal(xraudio_main_thread_params_t *params, xraudio_session_playback_t *session, unsigned char *buffer, unsigned long frame_size);
+#endif
 
 static void xraudio_record_container_process_begin(xraudio_capture_file_t *capture_file);
 static void xraudio_record_container_process_end(int fd, xraudio_input_format_t format, unsigned long audio_data_size, bool header_truncated);
@@ -491,27 +510,36 @@ static void xraudio_msg_record_start(xraudio_thread_state_t *state, void *msg);
 static void xraudio_msg_record_stop(xraudio_thread_state_t *state, void *msg);
 static void xraudio_msg_capture_start(xraudio_thread_state_t *state, void *msg);
 static void xraudio_msg_capture_stop(xraudio_thread_state_t *state, void *msg);
+#ifdef XRAUDIO_OUTPUT_ENABLED
 static void xraudio_msg_play_idle(xraudio_thread_state_t *state, void *msg);
 static void xraudio_msg_play_start(xraudio_thread_state_t *state, void *msg);
 static void xraudio_msg_play_pause(xraudio_thread_state_t *state, void *msg);
 static void xraudio_msg_play_resume(xraudio_thread_state_t *state, void *msg);
 static void xraudio_msg_play_stop(xraudio_thread_state_t *state, void *msg);
+#else
+static void xraudio_msg_dummy(xraudio_thread_state_t *state, void *msg);
+#endif
 static void xraudio_msg_detect(xraudio_thread_state_t *state, void *msg);
 static void xraudio_msg_detect_params(xraudio_thread_state_t *state, void *msg);
 static void xraudio_msg_detect_sensitivity_limits_get(xraudio_thread_state_t *state, void *msg);
 static void xraudio_msg_detect_stop(xraudio_thread_state_t *state, void *msg);
+#ifdef XRAUDIO_KWD_ENABLED
 static void xraudio_msg_async_session_begin(xraudio_thread_state_t *state, void *msg);
 static void xraudio_msg_async_session_end(xraudio_thread_state_t *state, void *msg);
 static void xraudio_msg_async_input_error(xraudio_thread_state_t *state, void *msg);
+#endif
 static void xraudio_msg_terminate(xraudio_thread_state_t *state, void *msg);
 static void xraudio_msg_thread_poll(xraudio_thread_state_t *state, void *msg);
 static void xraudio_msg_power_mode(xraudio_thread_state_t *state, void *msg);
 static void xraudio_msg_privacy_mode(xraudio_thread_state_t *state, void *msg);
 static void xraudio_msg_privacy_mode_get(xraudio_thread_state_t *state, void *msg);
 static void xraudio_msg_capture_params_set(xraudio_thread_state_t *state, void *msg);
+static void xraudio_msg_input_source_fd_set(xraudio_thread_state_t *state, void *msg);
 
 static void xraudio_encoding_parameters_get(xraudio_input_format_t *format, uint32_t frame_duration, uint32_t *frame_size, uint16_t stream_time_min_ms, uint32_t *min_audio_data_len);
+#ifdef XRAUDIO_KWD_ENABLED
 static bool xraudio_in_aop_adjust_apply(int32_t *buffer, uint32_t sample_qty_frame, int8_t input_aop_adjust_shift);
+#endif
 #ifdef CURTAIL_ENABLED
 static void xraudio_capture_file_size_max_verify(uint32_t *file_size_max);
 #endif
@@ -523,24 +551,33 @@ static const xraudio_msg_handler_t g_xraudio_msg_handlers[XRAUDIO_MAIN_QUEUE_MSG
    xraudio_msg_record_stop,
    xraudio_msg_capture_start,
    xraudio_msg_capture_stop,
+   #ifdef XRAUDIO_OUTPUT_ENABLED
    xraudio_msg_play_idle,
    xraudio_msg_play_start,
    xraudio_msg_play_pause,
    xraudio_msg_play_resume,
    xraudio_msg_play_stop,
+   #else
+   xraudio_msg_dummy, xraudio_msg_dummy, xraudio_msg_dummy, xraudio_msg_dummy, xraudio_msg_dummy,
+   #endif
    xraudio_msg_detect,
    xraudio_msg_detect_params,
    xraudio_msg_detect_sensitivity_limits_get,
    xraudio_msg_detect_stop,
+   #ifdef XRAUDIO_KWD_ENABLED
    xraudio_msg_async_session_begin,
    xraudio_msg_async_session_end,
    xraudio_msg_async_input_error,
+   #else
+   xraudio_msg_dummy, xraudio_msg_dummy, xraudio_msg_dummy,
+   #endif
    xraudio_msg_terminate,
    xraudio_msg_thread_poll,
    xraudio_msg_power_mode,
    xraudio_msg_privacy_mode,
    xraudio_msg_privacy_mode_get,
-   xraudio_msg_capture_params_set
+   xraudio_msg_capture_params_set,
+   xraudio_msg_input_source_fd_set
 };
 
 #ifdef MASK_FIRST_WRITE_DELAY
@@ -575,6 +612,7 @@ void *xraudio_main_thread(void *param) {
 
    state->params = *((xraudio_main_thread_params_t *)param);
 
+   #ifdef XRAUDIO_KWD_ENABLED
    if(state->params.dsp_config.input_kwd_max_channel_qty > XRAUDIO_INPUT_KWD_MAX_CHANNEL_QTY) {
       XLOGD_WARN("Input kwd chan qty > maximum (%d) - default to max", XRAUDIO_INPUT_KWD_MAX_CHANNEL_QTY);
       state->params.dsp_config.input_kwd_max_channel_qty = XRAUDIO_INPUT_KWD_MAX_CHANNEL_QTY;
@@ -590,6 +628,7 @@ void *xraudio_main_thread(void *param) {
       free(state);
       return(NULL);
    }
+   #endif
 
    if(!g_voice_session.init) {
       g_voice_session = (xraudio_session_voice_t) { .init              = true,
@@ -600,7 +639,9 @@ void *xraudio_main_thread(void *param) {
    }
 
    state->record.recording            = false;
+   #ifdef XRAUDIO_KWD_ENABLED
    state->record.fd                   = -1;
+   #endif
    state->record.format_in            = (xraudio_input_format_t) { .container   = XRAUDIO_CONTAINER_INVALID,
                                                                    .encoding    = XRAUDIO_ENCODING_INVALID,
                                                                    .sample_rate = XRAUDIO_INPUT_DEFAULT_SAMPLE_RATE,
@@ -657,8 +698,10 @@ void *xraudio_main_thread(void *param) {
       instance->eos_end_of_wake_word_samples = 0;
       instance->use_hal_eos                  = false;
       instance->eos_hal_cmd_pending          = false;
+      #ifdef XRAUDIO_KWD_ENABLED
       instance->raw_mic_enable               = false;
       instance->raw_mic_frame_skip           = 0;
+      #endif
       instance->keyword_triggered            = false;
 
       instance->capture_internal.active                  = false;
@@ -700,7 +743,11 @@ void *xraudio_main_thread(void *param) {
    XLOGD_DEBUG("keyword_detector.single_channel_mode <%s>", (state->record.keyword_detector.single_channel_mode == XRAUDIO_SINGLE_CHANNEL_SKIP) ? "SKIP" : "ONLY");
    #endif
 
+   #ifdef XRAUDIO_KWD_ENABLED
    state->record.eos_detector.single_channel_mode = state->params.dsp_config.dsp_output_override_enable ? XRAUDIO_SINGLE_CHANNEL_SKIP : XRAUDIO_SINGLE_CHANNEL_ONLY;
+   #else
+   state->record.eos_detector.single_channel_mode = XRAUDIO_SINGLE_CHANNEL_ONLY;
+   #endif
    xraudio_eos_detector_init(&state->record.eos_detector);
    XLOGD_DEBUG("eos_detector.single_channel_mode <%s>", (state->record.eos_detector.single_channel_mode == XRAUDIO_SINGLE_CHANNEL_SKIP) ? "SKIP" : "ONLY");
 
@@ -760,7 +807,8 @@ void *xraudio_main_thread(void *param) {
    #endif
 
    state->record.external_fd                = -1;
-   state->record.external_obj_hal           = NULL;
+   state->record.external_callback          = NULL;
+   state->record.external_user_data         = NULL;
    state->record.external_frame_group_qty   = XRAUDIO_INPUT_DEFAULT_FRAME_GROUP_QTY;
    state->record.external_frame_group_index = 0;
    state->record.external_frame_size_in     = 0;
@@ -768,6 +816,7 @@ void *xraudio_main_thread(void *param) {
    memset(state->record.external_frame_buffer, 0, sizeof(state->record.external_frame_buffer));
    memset(&state->record.external_format,      0, sizeof(state->record.external_format));
 
+   #ifdef XRAUDIO_OUTPUT_ENABLED
    state->playback.hal_output_obj       = NULL;
    state->playback.playing              = false;
    state->playback.mode_changed         = false;
@@ -796,12 +845,15 @@ void *xraudio_main_thread(void *param) {
    state->playback.first_write_pending        = false;
    state->playback.first_write_complete       = false;
    #endif
+   #endif
 
+   #ifdef XRAUDIO_KWD_ENABLED
    state->record.input_aop_adjust_shift       = XRAUDIO_IN_AOP_ADJ_DB_TO_SHIFT(state->params.dsp_config.aop_adjust);
    state->record.input_aop_adjust_dB          = state->params.dsp_config.aop_adjust;
    XLOGD_INFO("input AOP adjusted by <%f> dB (shifted right <%d> bits)", state->record.input_aop_adjust_dB, state->record.input_aop_adjust_shift);
 
    state->record.raw_mic_enable     = false;
+   #endif
 
    memset(g_frame_silence, 0, sizeof(g_frame_silence));
 
@@ -834,12 +886,14 @@ void *xraudio_main_thread(void *param) {
       fd_set rfds;
       FD_ZERO(&rfds);
       FD_SET(state->params.msgq, &rfds);
+      #ifdef XRAUDIO_KWD_ENABLED
       if(state->record.fd >= 0) {
          if(state->record.fd > state->params.msgq) {
             nfds = state->record.fd + 1;
          }
          FD_SET(state->record.fd, &rfds);
       }
+      #endif
       xraudio_session_record_inst_t *instance = &state->record.instances[XRAUDIO_INPUT_SESSION_GROUP_DEFAULT];
       xraudio_devices_input_t ext_source = XRAUDIO_DEVICE_INPUT_EXTERNAL_GET(instance->source);
       if(ext_source != XRAUDIO_DEVICE_INPUT_NONE && state->record.external_fd >= 0 && ext_source == xraudio_in_session_group_source_get(XRAUDIO_INPUT_SESSION_GROUP_DEFAULT)) {
@@ -883,6 +937,7 @@ void *xraudio_main_thread(void *param) {
          continue;
       }
 
+      #ifdef XRAUDIO_KWD_ENABLED
       if(state->record.fd >= 0) {
          if(FD_ISSET(state->record.fd, &rfds)) {
             uint64_t val;
@@ -904,9 +959,10 @@ void *xraudio_main_thread(void *param) {
             }
          }
       }
+      #endif
       if(state->record.external_fd >= 0) {
          if(FD_ISSET(state->record.external_fd, &rfds)) {
-            // Read more audio data from the microphone interface
+            // Read more audio data from the external fd interface
             xraudio_process_input_external_data(&state->params, &state->record, &state->decoders);
          }
       }
@@ -994,7 +1050,9 @@ void xraudio_msg_record_idle_start(xraudio_thread_state_t *state, void *msg) {
       instance->stream_begin_offset[index] = 0;
    }
 
+   #ifdef XRAUDIO_KWD_ENABLED
    state->record.fd                        = idle_start->fd;
+   #endif
    state->record.format_in                 = idle_start->format;
    state->record.pcm_bit_qty               = idle_start->pcm_bit_qty;
    state->record.devices_input             = idle_start->devices_input;
@@ -1024,6 +1082,7 @@ void xraudio_msg_record_idle_start(xraudio_thread_state_t *state, void *msg) {
    instance->audio_buf_index   = 0;
    instance->keyword_triggered = false;
 
+   #ifdef XRAUDIO_KWD_ENABLED
    // TODO may need to add these back
    //xraudio_input_timing_data_clear(state->params.obj_input);
    //xraudio_input_statistics_clear(state->params.obj_input);
@@ -1032,7 +1091,7 @@ void xraudio_msg_record_idle_start(xraudio_thread_state_t *state, void *msg) {
    if(XRAUDIO_DEVICE_INPUT_LOCAL_GET(state->record.devices_input) != XRAUDIO_DEVICE_INPUT_NONE) {
       unsigned long timeout_val;
 
-      XLOGD_DEBUG("nominal timeout %u us frame size in %u bytes hal buffer size %u", state->record.timeout, state->record.frame_size_in, xraudio_hal_input_buffer_size_get(state->params.hal_input_obj));
+      XLOGD_DEBUG("nominal timeout %u us frame size in %u bytes", state->record.timeout, state->record.frame_size_in);
 
       if(state->record.format_in.sample_size > 2) {
          state->record.handler_unpack = xraudio_unpack_multi_int32;
@@ -1055,18 +1114,20 @@ void xraudio_msg_record_idle_start(xraudio_thread_state_t *state, void *msg) {
          }
       }
    }
+   #endif
 }
 
 void xraudio_msg_record_idle_stop(xraudio_thread_state_t *state, void *msg) {
    xraudio_queue_msg_record_idle_stop_t *idle_stop = (xraudio_queue_msg_record_idle_stop_t *)msg;
    XLOGD_DEBUG("");
    state->record.recording = false;
+   
+   #ifdef XRAUDIO_KWD_ENABLED
    if(state->record.fd >= 0) {
       close(state->record.fd);
       state->record.fd = -1;
    }
 
-   #ifdef XRAUDIO_KWD_ENABLED
    xraudio_keyword_detector_session_term(&state->record.keyword_detector);
    #endif
    if(idle_stop->semaphore == NULL) {
@@ -1182,7 +1243,9 @@ void xraudio_msg_record_start(xraudio_thread_state_t *state, void *msg) {
    instance->cpu_util_mode         = record->cpu_util_mode;
    instance->mode_changed          = true;
    instance->keyword_flush         = false;
+   #ifdef XRAUDIO_KWD_ENABLED
    instance->raw_mic_frame_skip    = 0;
+   #endif
    
    if(external_src) {
       state->record.external_frame_group_qty   = record->frame_group_qty;
@@ -1284,15 +1347,18 @@ void xraudio_msg_record_start(xraudio_thread_state_t *state, void *msg) {
       #endif
 
       if(instance->format_out.encoding != XRAUDIO_ENCODING_PCM_RAW && instance->latency_mode != XRAUDIO_STREAM_LATENCY_NORMAL && state->record.latency_mode != instance->latency_mode) {
+         #ifdef XRAUDIO_KWD_ENABLED
          if(!xraudio_hal_input_stream_latency_set(state->params.hal_input_obj, instance->latency_mode)) {
             XLOGD_ERROR("unable to set hal input latency mode <%s>", xraudio_stream_latency_mode_str(instance->latency_mode));
          }
+         #endif
          state->record.latency_mode = instance->latency_mode;
       }
       if(instance->cpu_util_mode != XRAUDIO_STREAM_CPU_UTIL_NORMAL && state->record.cpu_util_mode != instance->cpu_util_mode) {
          xraudio_cpu_util_mode_enter(state, instance);
       }
 
+      #ifdef XRAUDIO_KWD_ENABLED
       if(instance->format_out.encoding == XRAUDIO_ENCODING_PCM_RAW) { // Set raw mic mode
          instance->raw_mic_enable = true;
          if(xraudio_hal_input_test_mode(state->params.hal_input_obj, true)) {
@@ -1304,14 +1370,13 @@ void xraudio_msg_record_start(xraudio_thread_state_t *state, void *msg) {
          // Need to wait until non-raw audio frames have been read by xraudio before servicing the record request
          instance->raw_mic_frame_skip = 3;
 
-         #ifdef XRAUDIO_KWD_ENABLED
          // Dump pre detection samples since all audio needs to come after test mode is enabled
          instance->pre_detection_sample_qty = 0;
       } else if(instance->format_out.encoding == XRAUDIO_ENCODING_PCM && instance->format_out.sample_size > 2) {
          // Dump pre detection samples for 32-bit PCM since they are not available until circular buffer is converted from float to int32_t (no use case for this yet)
          instance->pre_detection_sample_qty = 0;
-         #endif
       }
+      #endif
    }
 
    XLOGD_DEBUG("internal capture <%s>", (state->record.capture_internal.enabled ? "enabled" : "disabled"));
@@ -1394,6 +1459,7 @@ void xraudio_msg_record_stop(xraudio_thread_state_t *state, void *msg) {
          xraudio_in_capture_internal_end(&instance->capture_internal);
       }
 
+      #ifdef XRAUDIO_KWD_ENABLED
       if(instance->raw_mic_enable) { // Clear raw mic mode
          instance->raw_mic_enable = false;
 
@@ -1406,12 +1472,15 @@ void xraudio_msg_record_stop(xraudio_thread_state_t *state, void *msg) {
             state->record.raw_mic_enable = false;
          }
       }
+      #endif
       if(instance->latency_mode != XRAUDIO_STREAM_LATENCY_NORMAL && state->record.latency_mode != XRAUDIO_STREAM_LATENCY_NORMAL) {
+         #ifdef XRAUDIO_KWD_ENABLED
          if(xraudio_hal_input_stream_latency_set(state->params.hal_input_obj, XRAUDIO_STREAM_LATENCY_NORMAL)) {
             XLOGD_INFO("hal input restored to normal latency mode");
          } else {
             XLOGD_ERROR("unable to restore hal input to normal latency mode");
          }
+         #endif
          state->record.latency_mode = XRAUDIO_STREAM_LATENCY_NORMAL;
       }
       if(instance->cpu_util_mode != XRAUDIO_STREAM_CPU_UTIL_NORMAL && state->record.cpu_util_mode != XRAUDIO_STREAM_CPU_UTIL_NORMAL) {
@@ -1445,10 +1514,10 @@ void xraudio_msg_record_stop(xraudio_thread_state_t *state, void *msg) {
       instance->source          = XRAUDIO_DEVICE_INPUT_NONE;
       instance->record_callback = NULL;
 
-      if(state->record.external_obj_hal) {
-         xraudio_hal_input_close(state->record.external_obj_hal);
-         state->record.external_obj_hal = NULL;
-         state->record.external_fd      = -1;
+      if(XRAUDIO_DEVICE_INPUT_EXTERNAL_GET(stop->source) != XRAUDIO_DEVICE_INPUT_NONE) {
+         state->record.external_fd        = -1;
+         state->record.external_callback  = NULL;
+         state->record.external_user_data = NULL;
 
          memset(&state->record.external_format, 0, sizeof(state->record.external_format));
       }
@@ -1645,6 +1714,7 @@ void xraudio_msg_capture_start(xraudio_thread_state_t *state, void *msg) {
       }
    }
 
+   #ifdef XRAUDIO_KWD_ENABLED
    if(state->record.capture_session.raw_mic_enable) {
       if(xraudio_hal_input_test_mode(state->params.hal_input_obj, true)) {
          XLOGD_INFO("hal input set to raw mic test mode");
@@ -1653,6 +1723,7 @@ void xraudio_msg_capture_start(xraudio_thread_state_t *state, void *msg) {
          state->record.capture_session.raw_mic_enable = false;
       }
    }
+   #endif
 
    if(capture->semaphore == NULL) {
       XLOGD_ERROR("synchronous start with no semaphore set!");
@@ -1712,6 +1783,7 @@ void xraudio_msg_capture_stop(xraudio_thread_state_t *state, void *msg) {
    state->record.capture_session.callback        = NULL;
    state->record.capture_session.param           = NULL;
 
+   #ifdef XRAUDIO_KWD_ENABLED
    if(state->record.capture_session.raw_mic_enable) {
       if(xraudio_hal_input_test_mode(state->params.hal_input_obj, false)) {
          XLOGD_INFO("hal input restored to normal test mode");
@@ -1720,6 +1792,7 @@ void xraudio_msg_capture_stop(xraudio_thread_state_t *state, void *msg) {
       }
       state->record.capture_session.raw_mic_enable = false;
    }
+   #endif
 
    if(stop->semaphore == NULL) {
       XLOGD_ERROR("synchronous stop with no semaphore set!");
@@ -1728,6 +1801,7 @@ void xraudio_msg_capture_stop(xraudio_thread_state_t *state, void *msg) {
    }
 }
 
+#ifdef XRAUDIO_OUTPUT_ENABLED
 void xraudio_msg_play_idle(xraudio_thread_state_t *state, void *msg) {
    XLOGD_DEBUG("");
    state->playback.synchronous          = false;
@@ -1859,6 +1933,11 @@ void xraudio_msg_play_stop(xraudio_thread_state_t *state, void *msg) {
       (*stop->callback)(AUDIO_OUT_CALLBACK_EVENT_OK, stop->param);
    }
 }
+#else
+void xraudio_msg_dummy(xraudio_thread_state_t *state, void *msg) {
+   return;
+}
+#endif
 
 void xraudio_msg_detect(xraudio_thread_state_t *state, void *msg) {
    xraudio_queue_msg_detect_t *detect = (xraudio_queue_msg_detect_t *)msg;
@@ -1894,12 +1973,14 @@ void xraudio_msg_detect(xraudio_thread_state_t *state, void *msg) {
    }
    #endif
 
+   #ifdef XRAUDIO_KWD_ENABLED
    if(state->params.hal_input_obj != NULL) {
       if(!xraudio_hal_input_keyword_detector_reset(state->params.hal_input_obj)) {
          XLOGD_ERROR("unable to reset HAL keyword detector");
          //Allow internal detector to run
      }
    }
+   #endif
    xraudio_keyword_detector_session_arm(&state->record.keyword_detector, detect->callback, detect->param, detect->sensitivity);
 
    // Set timeout for next chunk (in microseconds)
@@ -1967,93 +2048,83 @@ void xraudio_msg_detect_stop(xraudio_thread_state_t *state, void *msg) {
    }
 }
 
+#ifdef XRAUDIO_KWD_ENABLED
 void xraudio_msg_async_session_begin(xraudio_thread_state_t *state, void *msg) {
    xraudio_queue_msg_async_session_begin_t *begin = (xraudio_queue_msg_async_session_begin_t *)msg;
    XLOGD_DEBUG("");
+
+   if(!xraudio_keyword_detector_session_is_armed(&state->record.keyword_detector)) {
+      XLOGD_ERROR("detector is not armed");
+      return;
+   }
+   if(XRAUDIO_DEVICE_INPUT_LOCAL_GET(begin->source) == XRAUDIO_DEVICE_INPUT_NONE) {
+      XLOGD_ERROR("unsupported source");
+      return;
+   }
    keyword_callback_event_t event = KEYWORD_CALLBACK_EVENT_DETECTED;
    xraudio_device_input_configuration_t configuration;
 
    memset(&configuration, 0, sizeof(configuration));
+   configuration.fd = -1;
 
-   if(!xraudio_keyword_detector_session_is_armed(&state->record.keyword_detector)) {
-      XLOGD_ERROR("detector is not armed");
-   } else {
-      configuration.fd = -1;
+   xraudio_keyword_detector_result_t detector_result;
+   uint8_t ii;
 
-      if(XRAUDIO_DEVICE_INPUT_LOCAL_GET(begin->source) != XRAUDIO_DEVICE_INPUT_NONE) { //Session initiated by HAL
-         xraudio_keyword_detector_result_t detector_result;
-         uint8_t ii;
+   memset(&detector_result, 0, sizeof(xraudio_keyword_detector_result_t));
 
-         memset(&detector_result, 0, sizeof(xraudio_keyword_detector_result_t));
+   //mic fd may have changed with firmware load
+   xraudio_input_hal_obj_external_get(state->params.hal_input_obj, begin->source, begin->format, &configuration);
+   state->record.fd                 = configuration.fd;
 
-         //mic fd may have changed with firmware load
-         xraudio_input_hal_obj_external_get(state->params.hal_input_obj, begin->source, begin->format, &configuration);
-         state->record.fd                 = configuration.fd;
-
-         if(state->record.fd < 0) {
-            XLOGD_ERROR("invalid fd for HAL read <%d>", state->record.fd);
-            event = KEYWORD_CALLBACK_EVENT_ERROR_FD;
-         }
-
-         if(!begin->stream_params.valid) {
-            XLOGD_ERROR("HAL stream params not valid");
-            event = KEYWORD_CALLBACK_EVENT_ERROR;
-         } else {
-            for(ii=0;ii<XRAUDIO_INPUT_MAX_CHANNEL_QTY;ii++) {
-               detector_result.chan_selected             = 0;
-               detector_result.channels[ii].doa          = 0;
-               detector_result.channels[ii].score        = 1.0;
-               detector_result.channels[ii].snr          = 10.0;
-               detector_result.channels[ii].dynamic_gain = 0.0;
-            }
-
-            detector_result.endpoints.valid     = true;
-            detector_result.endpoints.pre       = begin->stream_params.kwd_pre;
-            detector_result.endpoints.begin     = begin->stream_params.kwd_begin;
-            detector_result.endpoints.end       = begin->stream_params.kwd_end;
-            detector_result.detector_name       = begin->stream_params.keyword_detector;
-            detector_result.dsp_name            = begin->stream_params.dsp_name;
-            detector_result.endpoints.kwd_gain  = begin->stream_params.dsp_kwd_gain;
-            detector_result.sensitivity         = begin->stream_params.sensitivity;
-         }
-
-         #ifdef XRAUDIO_KWD_ENABLED
-         state->record.keyword_detector.active_chan = 0;
-         #endif
-         #ifdef XRAUDIO_DGA_ENABLED
-         xraudio_session_record_inst_t *instance = &state->record.instances[XRAUDIO_INPUT_SESSION_GROUP_DEFAULT];
-
-         instance->dynamic_gain_set         = true;
-         instance->hal_kwd_peak_power_dBFS  = begin->stream_params.kwd_peak_power_dBFS;
-         instance->dynamic_gain_pcm_bit_qty = state->record.pcm_bit_qty;
-
-         // calculate dynamic gain using use keyword peak power measurement from external detector
-         int16_t hal_kwd_peak_power_aop_adjusted = instance->hal_kwd_peak_power_dBFS - (int16_t)(state->record.input_aop_adjust_dB);
-         XLOGD_INFO("peak power aop adjusted <%d dBFS>, peak power <%d dBFS>, aop_adjust <%d dB>", hal_kwd_peak_power_aop_adjusted, instance->hal_kwd_peak_power_dBFS, (int16_t)state->record.input_aop_adjust_dB);
-         float dynamic_gain;
-         xraudio_dga_update(state->record.obj_dga, &instance->dynamic_gain_pcm_bit_qty, hal_kwd_peak_power_aop_adjusted, &dynamic_gain);
-         dynamic_gain -= state->record.input_aop_adjust_dB;
-         detector_result.channels[state->record.keyword_detector.active_chan].dynamic_gain = dynamic_gain;
-         XLOGD_DEBUG("pcm bit qty in <%u> out <%u>", state->record.pcm_bit_qty, instance->dynamic_gain_pcm_bit_qty);
-         #endif
-
-         //xraudio_msg_record_start uses some data from state->record.keyword_detector and it's not in use now so let's borrow
-         memcpy(&state->record.keyword_detector.result, &detector_result, sizeof(xraudio_keyword_detector_result_t));
-
-         xraudio_keyword_detector_session_event(&state->record.keyword_detector, begin->source, uuid_is_null(begin->uuid) ? NULL : &begin->uuid, event, &detector_result, begin->format);
-      } else {  //Session initiated by PTT
-         state->record.external_obj_hal   = xraudio_input_hal_obj_external_get(state->params.hal_input_obj, begin->source, begin->format, &configuration);
-         state->record.external_fd        = configuration.fd;
-
-         if(state->record.external_fd < 0) {
-            XLOGD_ERROR("invalid fd for PTT read <%d>", state->record.external_fd);
-            event = KEYWORD_CALLBACK_EVENT_ERROR_FD;
-         }
-
-         xraudio_keyword_detector_session_event(&state->record.keyword_detector, begin->source, uuid_is_null(begin->uuid) ? NULL : &begin->uuid, event, NULL, begin->format);
-         state->record.external_format = begin->format;
-      }
+   if(state->record.fd < 0) {
+      XLOGD_ERROR("invalid fd for HAL read <%d>", state->record.fd);
+      event = KEYWORD_CALLBACK_EVENT_ERROR_FD;
    }
+
+   if(!begin->stream_params.valid) {
+      XLOGD_ERROR("HAL stream params not valid");
+      event = KEYWORD_CALLBACK_EVENT_ERROR;
+   } else {
+      for(ii=0;ii<XRAUDIO_INPUT_MAX_CHANNEL_QTY;ii++) {
+         detector_result.chan_selected             = 0;
+         detector_result.channels[ii].doa          = 0;
+         detector_result.channels[ii].score        = 1.0;
+         detector_result.channels[ii].snr          = 10.0;
+         detector_result.channels[ii].dynamic_gain = 0.0;
+      }
+
+      detector_result.endpoints.valid     = true;
+      detector_result.endpoints.pre       = begin->stream_params.kwd_pre;
+      detector_result.endpoints.begin     = begin->stream_params.kwd_begin;
+      detector_result.endpoints.end       = begin->stream_params.kwd_end;
+      detector_result.detector_name       = begin->stream_params.keyword_detector;
+      detector_result.dsp_name            = begin->stream_params.dsp_name;
+      detector_result.endpoints.kwd_gain  = begin->stream_params.dsp_kwd_gain;
+      detector_result.sensitivity         = begin->stream_params.sensitivity;
+   }
+
+   state->record.keyword_detector.active_chan = 0;
+   #ifdef XRAUDIO_DGA_ENABLED
+   xraudio_session_record_inst_t *instance = &state->record.instances[XRAUDIO_INPUT_SESSION_GROUP_DEFAULT];
+
+   instance->dynamic_gain_set         = true;
+   instance->hal_kwd_peak_power_dBFS  = begin->stream_params.kwd_peak_power_dBFS;
+   instance->dynamic_gain_pcm_bit_qty = state->record.pcm_bit_qty;
+
+   // calculate dynamic gain using use keyword peak power measurement from external detector
+   int16_t hal_kwd_peak_power_aop_adjusted = instance->hal_kwd_peak_power_dBFS - (int16_t)(state->record.input_aop_adjust_dB);
+   XLOGD_INFO("peak power aop adjusted <%d dBFS>, peak power <%d dBFS>, aop_adjust <%d dB>", hal_kwd_peak_power_aop_adjusted, instance->hal_kwd_peak_power_dBFS, (int16_t)state->record.input_aop_adjust_dB);
+   float dynamic_gain;
+   xraudio_dga_update(state->record.obj_dga, &instance->dynamic_gain_pcm_bit_qty, hal_kwd_peak_power_aop_adjusted, &dynamic_gain);
+   dynamic_gain -= state->record.input_aop_adjust_dB;
+   detector_result.channels[state->record.keyword_detector.active_chan].dynamic_gain = dynamic_gain;
+   XLOGD_DEBUG("pcm bit qty in <%u> out <%u>", state->record.pcm_bit_qty, instance->dynamic_gain_pcm_bit_qty);
+   #endif
+
+   //xraudio_msg_record_start uses some data from state->record.keyword_detector and it's not in use now so let's borrow
+   memcpy(&state->record.keyword_detector.result, &detector_result, sizeof(xraudio_keyword_detector_result_t));
+
+   xraudio_keyword_detector_session_event(&state->record.keyword_detector, begin->source, uuid_is_null(begin->uuid) ? NULL : &begin->uuid, event, &detector_result, begin->format);
 }
 
 void xraudio_msg_async_session_end(xraudio_thread_state_t *state, void *msg) {
@@ -2065,11 +2136,14 @@ void xraudio_msg_async_input_error(xraudio_thread_state_t *state, void *msg) {
    XLOGD_DEBUG("");
    if(XRAUDIO_DEVICE_INPUT_LOCAL_GET(error->source) != XRAUDIO_DEVICE_INPUT_NONE) {
       xraudio_process_mic_error(&state->record);
-   } else if(XRAUDIO_DEVICE_INPUT_EXTERNAL_GET(error->source) != XRAUDIO_DEVICE_INPUT_NONE && XRAUDIO_DEVICE_INPUT_EXTERNAL_GET(error->source) == xraudio_in_session_group_source_get(XRAUDIO_INPUT_SESSION_GROUP_DEFAULT)) {
+      return;
+   }
+   if(XRAUDIO_DEVICE_INPUT_EXTERNAL_GET(error->source) != XRAUDIO_DEVICE_INPUT_NONE && XRAUDIO_DEVICE_INPUT_EXTERNAL_GET(error->source) == xraudio_in_session_group_source_get(XRAUDIO_INPUT_SESSION_GROUP_DEFAULT)) {
       XLOGD_INFO("resetting xraudio session state due to input error");
       xraudio_atomic_int_set(&g_voice_session.source[XRAUDIO_INPUT_SESSION_GROUP_DEFAULT], XRAUDIO_DEVICE_INPUT_NONE);
    }
 }
+#endif
 
 void xraudio_msg_terminate(xraudio_thread_state_t *state, void *msg) {
    xraudio_main_queue_msg_terminate_t *terminate = (xraudio_main_queue_msg_terminate_t *)msg;
@@ -2081,11 +2155,13 @@ void xraudio_msg_terminate(xraudio_thread_state_t *state, void *msg) {
 void xraudio_msg_thread_poll(xraudio_thread_state_t *state, void *msg) {
    xraudio_main_queue_msg_thread_poll_t *thread_poll = (xraudio_main_queue_msg_thread_poll_t *)msg;
 
+   #if defined(XRAUDIO_KWD_ENABLED) || defined(XRAUDIO_OUTPUT_ENABLED)
    // Call hal to ensure that it is ok
    if(!xraudio_hal_thread_poll()) {
       XLOGD_ERROR("xraudio HAL is NOT responsive");
       return;
    }
+   #endif
    if(thread_poll->func != NULL) {
       (*thread_poll->func)();
    }
@@ -2095,10 +2171,12 @@ void xraudio_msg_power_mode(xraudio_thread_state_t *state, void *msg) {
    xraudio_main_queue_msg_power_mode_t *power_mode = (xraudio_main_queue_msg_power_mode_t *)msg;
 
    xraudio_result_t result = XRAUDIO_RESULT_OK;
+   #ifdef XRAUDIO_KWD_ENABLED
    // Call HAL to enter the power mode
    if(!xraudio_hal_power_mode(state->params.hal_obj, power_mode->power_mode)) {
       result = XRAUDIO_RESULT_ERROR_INTERNAL;
    }
+   #endif
 
    if(power_mode->semaphore != NULL) {
       if(power_mode->result != NULL) {
@@ -2112,10 +2190,12 @@ void xraudio_msg_privacy_mode(xraudio_thread_state_t *state, void *msg) {
    xraudio_main_queue_msg_privacy_mode_t *privacy_mode = (xraudio_main_queue_msg_privacy_mode_t *)msg;
 
    xraudio_result_t result = XRAUDIO_RESULT_OK;
+   #ifdef XRAUDIO_KWD_ENABLED
    // Call HAL to enter the privacy mode
    if(!xraudio_hal_privacy_mode(state->params.hal_obj, privacy_mode->enable)) {
       result = XRAUDIO_RESULT_ERROR_INTERNAL;
    }
+   #endif
 
    if(privacy_mode->semaphore != NULL) {
       if(privacy_mode->result != NULL) {
@@ -2129,10 +2209,12 @@ void xraudio_msg_privacy_mode_get(xraudio_thread_state_t *state, void *msg) {
    xraudio_main_queue_msg_privacy_mode_get_t *privacy_mode_get = (xraudio_main_queue_msg_privacy_mode_get_t *)msg;
 
    xraudio_result_t result = XRAUDIO_RESULT_OK;
+   #ifdef XRAUDIO_KWD_ENABLED
    //Call HAL to get mute state
   if(!xraudio_hal_privacy_mode_get(state->params.hal_obj, privacy_mode_get->enabled)) {
       result = XRAUDIO_RESULT_ERROR_INTERNAL;
    }
+   #endif
 
    if(privacy_mode_get->semaphore != NULL) {
       if(privacy_mode_get->result != NULL) {
@@ -2184,6 +2266,37 @@ void xraudio_msg_capture_params_set(xraudio_thread_state_t *state, void *msg) {
    }
 }
 
+void xraudio_msg_input_source_fd_set(xraudio_thread_state_t *state, void *msg) {
+   xraudio_main_queue_msg_input_source_fd_set_t *input_source_fd_set = (xraudio_main_queue_msg_input_source_fd_set_t *)msg;
+
+   xraudio_result_t result = XRAUDIO_RESULT_OK;
+
+   uint32_t group = xraudio_input_source_to_group(input_source_fd_set->source);
+   if(input_source_fd_set->source != xraudio_in_session_group_source_get(group)) { // Acquire the session
+      if(!xraudio_in_session_group_semaphore_lock(input_source_fd_set->source)) {
+         XLOGD_ERROR("could not acquire session");
+         result = XRAUDIO_RESULT_ERROR_IN_USE;
+      }
+   }
+
+   if(result == XRAUDIO_RESULT_OK) {
+      state->record.external_format    = input_source_fd_set->format;
+      state->record.external_fd        = input_source_fd_set->fd;
+      state->record.external_callback  = input_source_fd_set->callback;
+      state->record.external_user_data = input_source_fd_set->user_data;
+
+      XLOGD_INFO("src <%s> fd <%d> encoding <%s>", xraudio_devices_input_str(input_source_fd_set->source), state->record.external_fd, xraudio_encoding_str(state->record.external_format.encoding));
+   }
+
+   if(input_source_fd_set->semaphore != NULL) {
+      if(input_source_fd_set->result != NULL) {
+         *(input_source_fd_set->result) = result;
+      }
+      sem_post(input_source_fd_set->semaphore);
+   }
+}
+
+#if defined(XRAUDIO_KWD_ENABLED) || defined(XRAUDIO_OUTPUT_ENABLED)
 void timer_frame_process(void *data) {
    xraudio_thread_state_t *state = (xraudio_thread_state_t *)data;
 
@@ -2198,12 +2311,16 @@ void timer_frame_process(void *data) {
    #else
    if(state->params.obj_input != NULL && state->record.recording) {
    #endif
+      #ifdef XRAUDIO_KWD_ENABLED
       xraudio_process_mic_data(&state->params, &state->record, &timeout_mic);
+      #endif
+      #ifdef XRAUDIO_OUTPUT_ENABLED
       if(state->params.obj_output != NULL) { // Simultaneous record and playback
          xraudio_process_spkr_data(&state->params, &state->playback, state->playback.frame_size, &timeout_spkr, &state->record.timestamp_next);
       }
    } else if(state->params.obj_output != NULL) { // Only playback
       xraudio_process_spkr_data(&state->params, &state->playback, state->playback.frame_size, &timeout_spkr, NULL);
+      #endif
    }
 
    // if speaker processed data use it's timeout value otherwise use microphone's value
@@ -2232,7 +2349,9 @@ void timer_frame_process(void *data) {
       rdkx_timer_update(state->timer_obj, state->timer_id_frame, timeout);
    }
 }
+#endif
 
+#ifdef XRAUDIO_KWD_ENABLED
 void xraudio_process_mic_data(xraudio_main_thread_params_t *params, xraudio_session_record_t *session, unsigned long *timeout) {
    int rc = -1;
    audio_in_callback_event_t event = AUDIO_IN_CALLBACK_EVENT_OK;
@@ -2621,6 +2740,7 @@ void xraudio_unpack_multi_int32(xraudio_session_record_t *session, void *buffer_
       }
    }
 }
+#endif
 
 void xraudio_in_flush(xraudio_devices_input_t source, xraudio_main_thread_params_t *params, xraudio_session_record_t *session, xraudio_session_record_inst_t *instance) {
    if(source != XRAUDIO_DEVICE_INPUT_MIC_TAP) {
@@ -3322,9 +3442,12 @@ int xraudio_in_write_to_pipe(xraudio_devices_input_t source, xraudio_main_thread
    }
 
    if(frame_group_index >= instance->frame_group_qty || flush_audio_data) {
+      #ifdef XRAUDIO_KWD_ENABLED
       if(instance->format_out.encoding == XRAUDIO_ENCODING_PCM_RAW && instance->raw_mic_frame_skip > 0) {
          instance->raw_mic_frame_skip--;
-      } else {
+      } else 
+      #endif
+      {
          size_t data_size;
          void * data_ptr;
 
@@ -3469,6 +3592,7 @@ int xraudio_in_write_to_user(xraudio_devices_input_t source, xraudio_main_thread
    return(rc);
 }
 
+#ifdef XRAUDIO_KWD_ENABLED
 void xraudio_in_sound_intensity_transfer(xraudio_main_thread_params_t *params, xraudio_session_record_t *session) {
    for(uint32_t group = XRAUDIO_INPUT_SESSION_GROUP_DEFAULT; group < XRAUDIO_INPUT_SESSION_GROUP_QTY; group++) {
       xraudio_session_record_inst_t *instance = &session->instances[group];
@@ -3507,6 +3631,7 @@ void xraudio_in_sound_intensity_transfer(xraudio_main_thread_params_t *params, x
       }
    }
 }
+#endif
 
 #ifdef XRAUDIO_KWD_ENABLED
 void xraudio_keyword_detector_init(xraudio_keyword_detector_t *detector, json_t *jkwd_config) {
@@ -3699,6 +3824,7 @@ bool xraudio_keyword_detector_session_is_armed(xraudio_keyword_detector_t *detec
    return((detector->callback != NULL) ? true : false);
 }
 
+#ifdef XRAUDIO_KWD_ENABLED
 void xraudio_keyword_detector_session_event(xraudio_keyword_detector_t *detector, xraudio_devices_input_t source, const uuid_t *uuid, keyword_callback_event_t event, xraudio_keyword_detector_result_t *detector_result, xraudio_input_format_t format) {
    xraudio_devices_input_t current_source = xraudio_in_session_group_source_get(XRAUDIO_INPUT_SESSION_GROUP_DEFAULT);
 
@@ -3719,6 +3845,7 @@ void xraudio_keyword_detector_session_event(xraudio_keyword_detector_t *detector
    detector->callback(source, uuid, event, detector->cb_param, detector_result, format);
    xraudio_keyword_detector_session_disarm(detector);
 }
+#endif
 
 void xraudio_eos_detector_init(xraudio_eos_detector_t *detector) {
    detector->single_channel = XRAUDIO_INPUT_BEAM_INDEX_NONE;
@@ -3727,6 +3854,7 @@ void xraudio_eos_detector_init(xraudio_eos_detector_t *detector) {
 void xraudio_eos_detector_term(xraudio_eos_detector_t *detector) {
 }
 
+#ifdef XRAUDIO_OUTPUT_ENABLED
 void xraudio_process_spkr_data(xraudio_main_thread_params_t *params, xraudio_session_playback_t *session, unsigned long frame_size, unsigned long *timeout, rdkx_timestamp_t *timestamp_sync) {
    int rc = -1;
    if(session->hal_output_obj == NULL) { // speaker not open
@@ -3859,6 +3987,7 @@ void *xraudio_thread_first_write(void *param) {
    return(NULL);
 }
 #endif
+#endif
 
 #ifdef MASK_FIRST_READ_DELAY
 void *xraudio_thread_first_read(void *param) {
@@ -3892,6 +4021,7 @@ void *xraudio_thread_first_read(void *param) {
 }
 #endif
 
+#ifdef XRAUDIO_OUTPUT_ENABLED
 int xraudio_out_write_from_file(xraudio_main_thread_params_t *params, xraudio_session_playback_t *session, unsigned long frame_size) {
    int rc = 0;
 
@@ -4088,6 +4218,7 @@ void xraudio_out_sound_intensity_transfer(xraudio_main_thread_params_t *params, 
       XLOGD_ERROR("unable to write fifo %d <%s>", rc, strerror(errsv));
    }
 }
+#endif
 
 void xraudio_record_container_process_begin(xraudio_capture_file_t *capture_file) {
    capture_file->has_header = false;
@@ -4733,6 +4864,7 @@ time_t xraudio_get_file_timestamp(char *filename) {
    return attrib.st_ctime;
 }
 
+#ifdef XRAUDIO_KWD_ENABLED
 bool xraudio_hal_msg_async_handler(void *msg) {
    xraudio_hal_msg_header_t *header = (xraudio_hal_msg_header_t *)msg;
    bool ret = false;
@@ -4804,6 +4936,16 @@ bool xraudio_hal_msg_async_handler(void *msg) {
    }
    return ret;
 }
+#endif
+
+ssize_t xraudio_external_fd_read(xraudio_session_record_t *session, void *buf, size_t count) {
+   ssize_t retcode = read(session->external_fd, buf, count);
+   if(session->external_callback != NULL) {
+      (*session->external_callback)(retcode, session->external_user_data);
+   }
+
+   return(retcode);
+}
 
 void xraudio_process_input_external_data(xraudio_main_thread_params_t *params, xraudio_session_record_t *session, xraudio_decoders_t *decoders) {
    xraudio_session_record_inst_t *instance = &session->instances[XRAUDIO_INPUT_SESSION_GROUP_DEFAULT];
@@ -4827,7 +4969,7 @@ void xraudio_process_input_external_data(xraudio_main_thread_params_t *params, x
             return;
             #else
             adpcm_t buffer[XRAUDIO_INPUT_ADPCM_SKY_BUFFER_SIZE] = {'\0'};
-            bytes_read = xraudio_hal_input_read(session->external_obj_hal, buffer, XRAUDIO_INPUT_ADPCM_SKY_BUFFER_SIZE, NULL);
+            bytes_read = xraudio_external_fd_read(session, buffer, XRAUDIO_INPUT_ADPCM_SKY_BUFFER_SIZE);
             if(bytes_read > 0) {
                if(instance->capture_internal.active) {
                   int rc_cap = xraudio_in_capture_internal_to_file(session, buffer, (uint32_t)bytes_read, capture_file);
@@ -4845,7 +4987,7 @@ void xraudio_process_input_external_data(xraudio_main_thread_params_t *params, x
             }
             #endif
          } else if(enc_output == XRAUDIO_ENCODING_ADPCM_SKY) {
-            bytes_read = xraudio_hal_input_read(session->external_obj_hal, inbuf, inlen, NULL);
+            bytes_read = xraudio_external_fd_read(session, inbuf, inlen);
             #ifdef XRAUDIO_DECODE_ADPCM
             if(bytes_read > 0) {
                adpcm_analyze(decoders->adpcm, inbuf, inlen, command_id_min, command_id_max);
@@ -4868,7 +5010,7 @@ void xraudio_process_input_external_data(xraudio_main_thread_params_t *params, x
             return;
             #else
             adpcm_t buffer[XRAUDIO_INPUT_ADPCM_XVP_BUFFER_SIZE] = {'\0'};
-            bytes_read = xraudio_hal_input_read(session->external_obj_hal, buffer, XRAUDIO_INPUT_ADPCM_XVP_BUFFER_SIZE, NULL);
+            bytes_read = xraudio_external_fd_read(session, buffer, XRAUDIO_INPUT_ADPCM_XVP_BUFFER_SIZE);
             if(bytes_read > 0) {
                if(instance->capture_internal.active) {
                   int rc_cap = xraudio_in_capture_internal_to_file(session, buffer, (uint32_t)bytes_read, capture_file);
@@ -4886,7 +5028,7 @@ void xraudio_process_input_external_data(xraudio_main_thread_params_t *params, x
             }
             #endif
          } else if(enc_output == XRAUDIO_ENCODING_ADPCM_XVP) {
-            bytes_read = xraudio_hal_input_read(session->external_obj_hal, inbuf, inlen, NULL);
+            bytes_read = xraudio_external_fd_read(session, inbuf, inlen);
             #ifdef XRAUDIO_DECODE_ADPCM
             if(bytes_read > 0) {
                adpcm_analyze(decoders->adpcm, inbuf, inlen, command_id_min, command_id_max);
@@ -4894,7 +5036,7 @@ void xraudio_process_input_external_data(xraudio_main_thread_params_t *params, x
             #endif
          } else if(enc_output == XRAUDIO_ENCODING_ADPCM) {
             // TODO should read header first from the HAL into a temp buffer and then the payload into inbuf
-            bytes_read = xraudio_hal_input_read(session->external_obj_hal, inbuf, inlen, NULL);
+            bytes_read = xraudio_external_fd_read(session, inbuf, inlen);
             #ifdef XRAUDIO_DECODE_ADPCM
             if(bytes_read > 0) {
                bytes_read = adpcm_deframe(decoders->adpcm, inbuf, bytes_read, command_id_min, command_id_max);
@@ -4917,7 +5059,7 @@ void xraudio_process_input_external_data(xraudio_main_thread_params_t *params, x
                return;
             }
             uint8_t buffer[XRAUDIO_INPUT_OPUS_BUFFER_SIZE] = {'\0'};
-            bytes_read = xraudio_hal_input_read(session->external_obj_hal, buffer, XRAUDIO_INPUT_OPUS_BUFFER_SIZE, NULL);
+            bytes_read = xraudio_external_fd_read(session, buffer, XRAUDIO_INPUT_OPUS_BUFFER_SIZE);
             if(bytes_read > 0) {
                if(instance->capture_internal.active) {
                   int rc_cap = xraudio_in_capture_internal_to_file(session, buffer, (uint32_t)bytes_read, capture_file);
@@ -4936,10 +5078,10 @@ void xraudio_process_input_external_data(xraudio_main_thread_params_t *params, x
             }
             #endif
          } else if(enc_output == XRAUDIO_ENCODING_OPUS_XVP) {
-            bytes_read = xraudio_hal_input_read(session->external_obj_hal, inbuf, inlen, NULL);
+            bytes_read = xraudio_external_fd_read(session, inbuf, inlen);
          } else if(enc_output == XRAUDIO_ENCODING_OPUS) {
             // TODO should read header first from the HAL into a temp buffer and then the payload into inbuf
-            bytes_read = xraudio_hal_input_read(session->external_obj_hal, inbuf, inlen, NULL);
+            bytes_read = xraudio_external_fd_read(session, inbuf, inlen);
             #ifdef XRAUDIO_DECODE_OPUS
             if(bytes_read > 0) {
                bytes_read = xraudio_opus_deframe(decoders->opus, inbuf, bytes_read);
@@ -4966,7 +5108,7 @@ void xraudio_process_input_external_data(xraudio_main_thread_params_t *params, x
 
             // Frame Length Byte 0
             uint8_t length_bytes[2] = { '\0' };
-            bytes_read = xraudio_hal_input_read(session->external_obj_hal, &length_bytes[0], 1, NULL);
+            bytes_read = xraudio_external_fd_read(session, &length_bytes[0], 1);
             if(bytes_read != 1 && bytes_read != 0) {
                XLOGD_ERROR("OPUS frame length byte 0 <%d>", bytes_read);
                return;
@@ -4975,7 +5117,7 @@ void xraudio_process_input_external_data(xraudio_main_thread_params_t *params, x
             uint16_t frame_length = length_bytes[0];
 
             if(frame_length >= 252) { // frame length is (second_byte*4) + first_byte
-               bytes_read = xraudio_hal_input_read(session->external_obj_hal, &length_bytes[1], 1, NULL);
+               bytes_read = xraudio_external_fd_read(session, &length_bytes[1], 1);
                if(bytes_read != 1 && bytes_read != 0) {
                   XLOGD_ERROR("OPUS frame length byte 1 <%d>", bytes_read);
                   return;
@@ -4991,7 +5133,7 @@ void xraudio_process_input_external_data(xraudio_main_thread_params_t *params, x
                uint8_t buffer[frame_length];
                memset(buffer, 0, sizeof(buffer));
 
-               bytes_read = xraudio_hal_input_read(session->external_obj_hal, buffer, frame_length, NULL);
+               bytes_read = xraudio_external_fd_read(session, buffer, frame_length);
                if(bytes_read != frame_length) {
                   XLOGD_ERROR("OPUS frame length exp <%u> read <%d>", frame_length, bytes_read);
                   return;
@@ -5020,7 +5162,7 @@ void xraudio_process_input_external_data(xraudio_main_thread_params_t *params, x
             }
             #endif
          } else if(enc_output == XRAUDIO_ENCODING_OPUS) {
-            bytes_read = xraudio_hal_input_read(session->external_obj_hal, inbuf, inlen, NULL);
+            bytes_read = xraudio_external_fd_read(session, inbuf, inlen);
          } else {
             XLOGD_ERROR("unsupported conversion <%s> to <%s>", xraudio_encoding_str(enc_input), xraudio_encoding_str(enc_output));
             return;
@@ -5034,7 +5176,7 @@ void xraudio_process_input_external_data(xraudio_main_thread_params_t *params, x
                inbuf += session->external_frame_bytes_read;
                inlen  = session->external_frame_size_in - session->external_frame_bytes_read;
             }
-            bytes_read = xraudio_hal_input_read(session->external_obj_hal, inbuf, inlen, NULL);
+            bytes_read = xraudio_external_fd_read(session, inbuf, inlen);
             if(bytes_read <= 0) break;
             bytes_read += session->external_frame_bytes_read;
             session->external_frame_bytes_read = bytes_read;
@@ -5561,6 +5703,7 @@ xraudio_session_record_inst_t *xraudio_in_source_to_inst(xraudio_session_record_
    return(&session->instances[xraudio_input_source_to_group(source)]);
 }
 
+#ifdef XRAUDIO_KWD_ENABLED
 bool xraudio_in_aop_adjust_apply(int32_t *buffer, uint32_t sample_qty_frame, int8_t input_aop_adjust_shift) {
    int32_t *buffer_in_int32 = buffer;
    if(input_aop_adjust_shift >= 0) {
@@ -5581,6 +5724,7 @@ bool xraudio_in_aop_adjust_apply(int32_t *buffer, uint32_t sample_qty_frame, int
    }
    return(true);
 }
+#endif
 
 #ifdef CURTAIL_ENABLED
 #define DEFAULT_SECTOR_SIZE (4096)
@@ -5597,12 +5741,14 @@ void xraudio_capture_file_size_max_verify(uint32_t *file_size_max) {
 #endif
 
 void xraudio_cpu_util_mode_enter(xraudio_thread_state_t *state, xraudio_session_record_inst_t *instance) {
+   #ifdef XRAUDIO_KWD_ENABLED
    // Set keyword detector to single channel to conserve cpu
    uint8_t first_chan_kwd = state->params.dsp_config.input_asr_max_channel_qty;
    state->record.keyword_detector.single_channel = first_chan_kwd + XRAUDIO_INPUT_BEAM_INDEX_CENTER;
 
    // Set EOS detector to single channel to conserve cpu
    state->record.eos_detector.single_channel = XRAUDIO_INPUT_BEAM_INDEX_CENTER;
+   #endif
 
    state->record.cpu_util_mode = instance->cpu_util_mode;
 }

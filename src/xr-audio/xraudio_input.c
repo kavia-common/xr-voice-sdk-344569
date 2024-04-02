@@ -152,8 +152,10 @@ static xraudio_result_t xraudio_input_dispatch_detect_stop(xraudio_input_obj_t *
 static xraudio_result_t xraudio_input_dispatch_stop(xraudio_input_obj_t *obj, xraudio_devices_input_t source, int32_t index, audio_in_callback_t callback, void *param);
 static xraudio_result_t xraudio_input_dispatch_capture(xraudio_input_obj_t *obj, audio_in_callback_t callback, void *param);
 static xraudio_result_t xraudio_input_dispatch_capture_stop(xraudio_input_obj_t *obj);
+#ifdef XRAUDIO_KWD_ENABLED
 static bool             xraudio_input_audio_hal_open(xraudio_input_obj_t *obj, xraudio_devices_input_t device, xraudio_power_mode_t power_mode, bool privacy_mode, xraudio_input_format_t format, uint8_t *pcm_bit_qty, int *fd);
 static void             xraudio_input_audio_hal_close(xraudio_input_obj_t *obj);
+#endif
 static void             xraudio_input_sound_intensity_fifo_open(xraudio_input_obj_t *obj);
 static void             xraudio_input_sound_intensity_fifo_close(xraudio_input_obj_t *obj);
 
@@ -169,7 +171,7 @@ static xraudio_result_t xraudio_input_stop_locked(xraudio_input_obj_t *obj, xrau
 static xraudio_result_t xraudio_input_capture_stop_locked(xraudio_input_obj_t *obj);
 static __inline xraudio_input_session_t *xraudio_input_source_to_session(xraudio_input_obj_t *obj, xraudio_devices_input_t source);
 
-xraudio_input_object_t xraudio_input_object_create(xraudio_hal_obj_t hal_obj, uint8_t user_id, int msgq, uint16_t capabilities, xraudio_hal_dsp_config_t dsp_config, json_t *json_obj_input) {
+xraudio_input_object_t xraudio_input_object_create(xraudio_hal_obj_t hal_obj, uint8_t user_id, int msgq, uint16_t capabilities, xraudio_hal_dsp_config_t *dsp_config, json_t *json_obj_input) {
    #ifdef XRAUDIO_EOS_ENABLED
    json_t *jeos_config = NULL;
    #endif
@@ -225,7 +227,9 @@ xraudio_input_object_t xraudio_input_object_create(xraudio_hal_obj_t hal_obj, ui
                                                               .channel_qty = XRAUDIO_INPUT_DEFAULT_CHANNEL_QTY };
    obj->hal_input_obj            = NULL;
    obj->statistics               = (xraudio_input_statistics_t) { .frames_lost = 0 };
-   obj->dsp_config               = dsp_config;
+   #ifdef XRAUDIO_KWD_ENABLED
+   obj->dsp_config               = *dsp_config;
+   #endif
    if(NULL == json_obj_input) {
       XLOGD_INFO("json_obj_input is null, using defaults");
    } else {
@@ -394,6 +398,7 @@ xraudio_result_t xraudio_input_open(xraudio_input_object_t object, xraudio_devic
    uint8_t pcm_bit_qty = 16;
    int     fd          = -1;
 
+   #ifdef XRAUDIO_KWD_ENABLED
    xraudio_devices_input_t device_input_local = XRAUDIO_DEVICE_INPUT_LOCAL_GET(device);
    if(device_input_local != XRAUDIO_DEVICE_INPUT_NONE) {
 
@@ -417,6 +422,7 @@ xraudio_result_t xraudio_input_open(xraudio_input_object_t object, xraudio_devic
    }
    #endif
    xraudio_hal_dsp_config_get(&obj->dsp_config);
+   #endif
 
    obj->device             = device;
    obj->resource_id        = resource_id;
@@ -468,10 +474,12 @@ void xraudio_input_close_locked(xraudio_input_obj_t *obj) {
 
    xraudio_input_sound_intensity_fifo_close(obj);
 
+   #ifdef XRAUDIO_KWD_ENABLED
    // Close the microphone interface
    if(XRAUDIO_DEVICE_INPUT_LOCAL_GET(obj->device) != XRAUDIO_DEVICE_INPUT_NONE) {
       xraudio_input_audio_hal_close(obj);
    }
+   #endif
 
    for(uint32_t group = XRAUDIO_INPUT_SESSION_GROUP_DEFAULT; group < XRAUDIO_INPUT_SESSION_GROUP_QTY; group++) {
       xraudio_input_session_t *session = &obj->sessions[group];
@@ -823,6 +831,7 @@ xraudio_result_t xraudio_input_stream_to_pipe(xraudio_input_object_t object, xra
       session->offset[index]          = offset;
       session->until[index]           = until;
 
+      #ifdef XRAUDIO_KWD_ENABLED
       if((index == 0) && (from == XRAUDIO_INPUT_RECORD_FROM_KEYWORD_BEGIN)) {
          XLOGD_INFO("src <%s> calling xraudio_hal_input_stream-start_set with offset %d", xraudio_devices_input_str(source), session->stream_keyword_begin);
          if(!xraudio_hal_input_stream_start_set(obj->hal_input_obj, session->stream_keyword_begin)) {
@@ -831,6 +840,7 @@ xraudio_result_t xraudio_input_stream_to_pipe(xraudio_input_object_t object, xra
             return(XRAUDIO_RESULT_ERROR_INPUT);
          }
       }
+      #endif
       XLOGD_INFO("src <%s> index <%u> pipe <%d> from <%s> offset <%d> until <%s> <%s>", xraudio_devices_input_str(source), index, pipe, xraudio_input_record_from_str(from), offset, xraudio_input_record_until_str(until), (callback == NULL) ? "sync" : "async");
    }
 
@@ -974,6 +984,38 @@ void xraudio_input_sound_intensity_fifo_close(xraudio_input_obj_t *obj) {
       }
       session->fifo_sound_intensity = -1;
    }
+}
+
+xraudio_result_t xraudio_input_source_fd_set(xraudio_input_object_t object, xraudio_devices_input_t source, int fd, xraudio_input_format_t format, xraudio_input_data_read_cb_t callback, void *user_data) {
+   xraudio_input_obj_t *obj = (xraudio_input_obj_t *)object;
+   if(!xraudio_input_object_is_valid(obj)) {
+      XLOGD_ERROR("Invalid object.");
+      return(XRAUDIO_RESULT_ERROR_OBJECT);
+   }
+
+   xraudio_result_t result = XRAUDIO_RESULT_ERROR_INVALID;
+   sem_t semaphore;
+   sem_init(&semaphore, 0, 0);
+
+   xraudio_main_queue_msg_input_source_fd_set_t msg;
+   msg.header.type = XRAUDIO_MAIN_QUEUE_MSG_TYPE_INPUT_SOURCE_FD_SET;
+   msg.source      = source;
+   msg.format      = format;
+   msg.fd          = fd;
+   msg.callback    = callback;
+   msg.user_data   = user_data;
+   msg.semaphore   = &semaphore;
+   msg.result      = &result;
+
+   xraudio_input_queue_msg_push(obj, (const char *)&msg, sizeof(msg));
+
+   sem_wait(&semaphore);
+   sem_destroy(&semaphore);
+
+   if(result != XRAUDIO_RESULT_OK) {
+      XLOGD_ERROR("unable to set input source fd");
+   }
+   return(result);
 }
 
 xraudio_result_t xraudio_input_sound_intensity_transfer(xraudio_input_object_t object, const char *fifo_name) {
@@ -1693,6 +1735,7 @@ xraudio_result_t xraudio_input_dispatch_capture_stop(xraudio_input_obj_t *obj) {
    return(XRAUDIO_RESULT_OK);
 }
 
+#ifdef XRAUDIO_KWD_ENABLED
 bool xraudio_input_audio_hal_open(xraudio_input_obj_t *obj, xraudio_devices_input_t device, xraudio_power_mode_t power_mode, bool privacy_mode, xraudio_input_format_t format, uint8_t *pcm_bit_qty, int *fd) {
    #ifdef INPUT_TIMING_DATA
    rdkx_timestamp_get(&obj->timing_data_input_open.begin);
@@ -1737,6 +1780,7 @@ void xraudio_input_audio_hal_close(xraudio_input_obj_t *obj) {
    rdkx_timestamp_get(&obj->timing_data_input_close.end);
    #endif
 }
+#endif
 
 void xraudio_input_statistics_clear(xraudio_input_object_t object, uint32_t statistics) {
    xraudio_input_obj_t *obj = (xraudio_input_obj_t *)object;
@@ -1972,6 +2016,7 @@ static void xraudio_input_stats_sound_focus_print(xraudio_input_obj_t *obj, uint
    #endif
 }
 
+#ifdef XRAUDIO_KWD_ENABLED
 xraudio_hal_input_obj_t xraudio_input_hal_obj_external_get(xraudio_hal_input_obj_t hal_obj_input, xraudio_devices_input_t device, xraudio_input_format_t format, xraudio_device_input_configuration_t *configuration) {
    if(!xraudio_devices_input_external_is_valid(device)) {
       XLOGD_ERROR("not a valid external device");
@@ -1980,6 +2025,7 @@ xraudio_hal_input_obj_t xraudio_input_hal_obj_external_get(xraudio_hal_input_obj
 
    return xraudio_hal_input_open(hal_obj_input, device, format, configuration);
 }
+#endif
 
 xraudio_input_session_t *xraudio_input_source_to_session(xraudio_input_obj_t *obj, xraudio_devices_input_t source) {
    return(&obj->sessions[xraudio_input_source_to_group(source)]);

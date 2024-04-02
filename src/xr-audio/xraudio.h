@@ -121,7 +121,8 @@ typedef enum {
    XRAUDIO_RESULT_ERROR_CAPTURE        = 18, ///< Invalid capture specified
    XRAUDIO_RESULT_ERROR_MIC_OPEN       = 19, ///< Error opening microphone input
    XRAUDIO_RESULT_ERROR_DISABLED       = 20, ///< Feature is disabled
-   XRAUDIO_RESULT_ERROR_INVALID        = 21  ///< Invalid error code
+   XRAUDIO_RESULT_ERROR_IN_USE         = 21, ///< Feature is unavaliable since it is being actively used
+   XRAUDIO_RESULT_ERROR_INVALID        = 22  ///< Invalid error code
 } xraudio_result_t;
 
 /// @brief Microphone Record Until
@@ -325,6 +326,13 @@ typedef void (*resource_notification_callback_t)(xraudio_resource_event_t event,
 /// @details The xraudio thread poll callback is used to inform the xraudio client when the xraudio thread is responsive.
 typedef void (*xraudio_thread_poll_func_t)(void);
 
+/// @brief xraudio data read handler
+/// @details Callback function prototype for handling data read return values.
+/// @param[in] bytes_read The return value from data pipe read.
+/// @param[in] user_data The pointer to user data.
+/// @return The function has no return value.
+typedef void (*xraudio_input_data_read_cb_t)(int bytes_read, void *user_data);
+
 /// @}
 
 /// @addtogroup XRAUDIO_FUNCTIONS
@@ -404,6 +412,9 @@ xraudio_result_t xraudio_detect_stop(xraudio_object_t object);
 /// @brief Get the keyword detection sensitivity limits
 /// @details Gets the keyword detection sensitivity limits from the detector.
 xraudio_result_t xraudio_detect_sensitivity_limits_get(xraudio_object_t object, xraudio_keyword_sensitivity_t *keyword_sensitivity_min, xraudio_keyword_sensitivity_t *keyword_sensitivity_max);
+/// @brief Indicates the source's input file descriptor
+/// @details This function sets the file descriptor from which to read the input stream for the specified source.
+xraudio_result_t xraudio_source_fd_set(xraudio_object_t object, xraudio_devices_input_t source, int fd, xraudio_input_format_t format, xraudio_input_data_read_cb_t callback, void *user_data);
 /// @brief Transfer sound intensity data to the specified fifo
 /// @details This function sets a named pipe (fifo) in which to transfer sound intensity measurements when a recording session is in process.
 xraudio_result_t xraudio_record_sound_intensity_transfer(xraudio_object_t object, const char *fifo_name);

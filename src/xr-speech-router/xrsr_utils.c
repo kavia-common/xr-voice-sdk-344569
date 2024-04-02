@@ -62,6 +62,17 @@ const char *xrsr_result_str(xrsr_result_t type) {
    return(xrsr_invalid_return(type));
 }
 
+const char *xrsr_session_request_type_str(xrsr_session_request_type_t type) {
+   switch(type) {
+      case XRSR_SESSION_REQUEST_TYPE_TEXT:       return("TEXT");
+      case XRSR_SESSION_REQUEST_TYPE_AUDIO_FILE: return("AUDIO_FILE");
+      case XRSR_SESSION_REQUEST_TYPE_AUDIO_FD:   return("AUDIO_FD");
+      case XRSR_SESSION_REQUEST_TYPE_AUDIO_MIC:  return("AUDIO_MIC");
+      case XRSR_SESSION_REQUEST_TYPE_INVALID:    return("INVALID");
+   }
+   return(xrsr_invalid_return(type));
+}
+
 const char *xrsr_queue_msg_type_str(xrsr_queue_msg_type_t type) {
    switch(type) {
       case XRSR_QUEUE_MSG_TYPE_TERMINATE:                               return("TERMINATE");
@@ -158,7 +169,8 @@ const char *xrsr_audio_format_str(xrsr_audio_format_t format) {
       case XRSR_AUDIO_FORMAT_PCM_32_BIT:       return("PCM_32_BIT");
       case XRSR_AUDIO_FORMAT_PCM_32_BIT_MULTI: return("PCM_32_BIT_MULTI");
       case XRSR_AUDIO_FORMAT_PCM_RAW:          return("PCM_RAW");
-      case XRSR_AUDIO_FORMAT_ADPCM:            return("ADPCM");
+      case XRSR_AUDIO_FORMAT_ADPCM_95:         return("ADPCM_95");
+      case XRSR_AUDIO_FORMAT_ADPCM_100:        return("ADPCM_100");
       case XRSR_AUDIO_FORMAT_OPUS:             return("OPUS");
       case XRSR_AUDIO_FORMAT_NONE:             return("NONE");
       default: break;
