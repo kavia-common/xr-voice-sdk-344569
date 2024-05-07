@@ -66,6 +66,7 @@
 #define XRSV_WS_NEXTGEN_JSON_KEY_ELEMENT_AUDIO_DEVICE_SW_VERSION        "deviceSwVersion"
 #define XRSV_WS_NEXTGEN_JSON_KEY_ELEMENT_AUDIO_STB_SW_VERSION           "stbSwVersion"
 #define XRSV_WS_NEXTGEN_JSON_KEY_ELEMENT_AUDIO_TIMEOUT                  "timeout"
+#define XRSV_WS_NEXTGEN_JSON_KEY_ELEMENT_AUDIO_RF_PROTOCOL              "rfProtocol"
 #define XRSV_WS_NEXTGEN_JSON_KEY_ELEMENT_LANG                           "language"
 #define XRSV_WS_NEXTGEN_JSON_KEY_ELEMENT_MAC                            "mac"
 #define XRSV_WS_NEXTGEN_JSON_KEY_ELEMENT_EXPERIENCE                     "experience"
@@ -270,6 +271,9 @@ xrsv_ws_nextgen_object_t xrsv_ws_nextgen_create(const xrsv_ws_nextgen_params_t *
    }
    if(params->audio_model) {
       rc |= json_object_set_new_nocheck(obj->obj_init_stb_audio, XRSV_WS_NEXTGEN_JSON_KEY_ELEMENT_AUDIO_MODEL, json_string(params->audio_model));
+   }
+   if (params->rf_protocol) {
+      rc |= json_object_set_new_nocheck(obj->obj_init_stb_audio, XRSV_WS_NEXTGEN_JSON_KEY_ELEMENT_AUDIO_RF_PROTOCOL, json_string(params->rf_protocol));
    }
    // End Audio Object
    // End STB Element Object
@@ -513,6 +517,15 @@ bool xrsv_ws_nextgen_update_audio_model(xrsv_ws_nextgen_object_t object, const c
       return(false);
    }
    return(xrsv_ws_nextgen_update_json_str(obj->obj_init_stb_audio, XRSV_WS_NEXTGEN_JSON_KEY_ELEMENT_AUDIO_MODEL, audio_model));
+}
+
+bool xrsv_ws_nextgen_update_audio_rf_protocol(xrsv_ws_nextgen_object_t object, const char *rf_protocol) {
+   xrsv_ws_nextgen_obj_t *obj = (xrsv_ws_nextgen_obj_t *)object;
+   if(!xrsv_ws_nextgen_object_is_valid(obj)) {
+      XLOGD_ERROR("invalid object");
+      return(false);
+   }
+   return(xrsv_ws_nextgen_update_json_str(obj->obj_init_stb_audio, XRSV_WS_NEXTGEN_JSON_KEY_ELEMENT_AUDIO_RF_PROTOCOL, rf_protocol));
 }
 
 bool xrsv_ws_nextgen_update_language(xrsv_ws_nextgen_object_t object, const char *language) {

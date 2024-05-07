@@ -81,6 +81,7 @@ typedef struct {
    const char *audio_model;               ///< Device audio model
    const char *language;                  ///< The device's language
    const char *device_mac;                ///< The device's MAC address
+   const char *rf_protocol;               ///< The device's RF protocol
    bool        test_flag;                 ///< True if the device is used for testing only, otherwise false
    bool        bypass_wuw_verify_success; ///< True if the server WUW verification is bypassed (return success), otherwise false
    bool        bypass_wuw_verify_failure; ///< True if the server WUW verification is bypassed (return failure), otherwise false
@@ -366,6 +367,12 @@ bool xrsv_ws_nextgen_update_audio_profile(xrsv_ws_nextgen_object_t object, const
 /// @param[in] audio_model Audio model name stored as a NULL-terminated string
 /// @return The function returns true for success, otherwise false.
 bool xrsv_ws_nextgen_update_audio_model(xrsv_ws_nextgen_object_t object, const char *audio_model);
+
+/// @brief Update the vrex speech request handler's audio RF protocol
+/// @details Function used to update the device's RF protocol.
+/// @param[in] rf_protocol Audio device's RF protocol name stored as a NULL-terminated string
+/// @return The function returns true for success, otherwise false.
+bool xrsv_ws_nextgen_update_audio_rf_protocol(xrsv_ws_nextgen_object_t object, const char *rf_protocol);
 
 /// @brief Update the vrex speech request handler's language
 /// @details Function used to update the device's language.
