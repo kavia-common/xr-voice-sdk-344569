@@ -5132,6 +5132,11 @@ void xraudio_process_input_external_data(xraudio_main_thread_params_t *params, x
          instance->audio_buf_samples         = NULL;
          instance->audio_buf_sample_qty      = 0;
          instance->audio_buf_index           = 0;
+
+         if(session->external_fd >= 0) {
+            XLOGD_DEBUG("close external fd <%d>", session->external_fd);
+            close(session->external_fd);
+         }
          session->external_fd                = -1;
          session->external_frame_group_index = 0;
       }
