@@ -59,6 +59,7 @@ typedef struct {
    const char *                 sat_token;
    xrsr_src_t                   audio_src;
    uint32_t                     dst_index;
+   xrsr_session_request_t       input_format;
    xraudio_input_format_t       xraudio_format;
    bool                         user_initiated;
    bool                         low_latency;

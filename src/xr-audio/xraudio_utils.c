@@ -341,13 +341,11 @@ const char *xraudio_container_str(xraudio_container_t type) {
    return(xraudio_invalid_return(type));
 }
 
-const char *xraudio_encoding_str(xraudio_encoding_t type) {
+const char *xraudio_encoding_str(xraudio_encoding_type_t type) {
    switch(type) {
       case XRAUDIO_ENCODING_PCM:              return("PCM");
       case XRAUDIO_ENCODING_PCM_RAW:          return("PCM_RAW");
-      case XRAUDIO_ENCODING_MP3:              return("MP3");
-      case XRAUDIO_ENCODING_ADPCM_XVP:        return("ADPCM_XVP");
-      case XRAUDIO_ENCODING_ADPCM_SKY:        return("ADPCM_SKY");
+      case XRAUDIO_ENCODING_ADPCM_FRAME:      return("ADPCM_FRAME");
       case XRAUDIO_ENCODING_ADPCM:            return("ADPCM");
       case XRAUDIO_ENCODING_OPUS_XVP:         return("OPUS_XVP");
       case XRAUDIO_ENCODING_OPUS:             return("OPUS");

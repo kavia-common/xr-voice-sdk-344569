@@ -163,14 +163,13 @@ const char *xrsr_recv_msg_str(xrsr_recv_msg_t type) {
    return(xrsr_invalid_return(type));
 }
 
-const char *xrsr_audio_format_str(xrsr_audio_format_t format) {
+const char *xrsr_audio_format_str(xrsr_audio_format_type_t format) {
    switch(format) {
       case XRSR_AUDIO_FORMAT_PCM:              return("PCM");
       case XRSR_AUDIO_FORMAT_PCM_32_BIT:       return("PCM_32_BIT");
       case XRSR_AUDIO_FORMAT_PCM_32_BIT_MULTI: return("PCM_32_BIT_MULTI");
       case XRSR_AUDIO_FORMAT_PCM_RAW:          return("PCM_RAW");
-      case XRSR_AUDIO_FORMAT_ADPCM_95:         return("ADPCM_95");
-      case XRSR_AUDIO_FORMAT_ADPCM_100:        return("ADPCM_100");
+      case XRSR_AUDIO_FORMAT_ADPCM_FRAME:      return("ADPCM_FRAME");
       case XRSR_AUDIO_FORMAT_OPUS:             return("OPUS");
       case XRSR_AUDIO_FORMAT_NONE:             return("NONE");
       default: break;
@@ -178,7 +177,7 @@ const char *xrsr_audio_format_str(xrsr_audio_format_t format) {
    return(xrsr_invalid_return(format));
 }
 
-const char *xrsr_audio_format_bitmask_str(uint32_t formats) {
+const char *xrsr_audio_format_bitmask_str(xrsr_audio_format_type_t formats) {
    static char str[32];
    uint32_t i = 0;
    bool comma = false;

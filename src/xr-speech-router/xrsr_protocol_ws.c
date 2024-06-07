@@ -80,6 +80,7 @@ void xrsr_protocol_handler_ws(xrsr_src_t src, bool retry, bool user_initiated, x
    msg.retry           = retry;
    msg.user_initiated  = user_initiated;
    msg.xraudio_format  = xraudio_format;
+   msg.input_format    = input_format;
    msg.low_latency     = low_latency;
    msg.low_cpu_util    = low_cpu_util;
    if(detector_result == NULL) {
@@ -586,7 +587,7 @@ bool xrsr_ws_audio_stream(xrsr_state_ws_t *ws, xrsr_src_t src, bool create_strea
    // Continue streaming audio to the websocket
    int pipe_fd_read = -1;
    const char *audio_file_in = (ws->is_session_by_file && !subsequent) ? ws->audio_file_in : NULL;
-   if(!xrsr_speech_stream_begin(ws->uuid, ws->audio_src, ws->dst_index, ws->xraudio_format, ws->user_initiated, ws->low_latency, ws->low_cpu_util, create_stream, subsequent, audio_file_in, &pipe_fd_read)) {
+   if(!xrsr_speech_stream_begin(ws->uuid, ws->audio_src, ws->dst_index, ws->input_format, ws->xraudio_format, ws->user_initiated, ws->low_latency, ws->low_cpu_util, create_stream, subsequent, audio_file_in, &pipe_fd_read)) {
       XLOGD_ERROR("src <%s> xrsr_speech_stream_begin failed", xrsr_src_str(ws->audio_src));
       // perform clean up of the session
       xrsr_ws_speech_session_end(ws, XRSR_SESSION_END_REASON_ERROR_AUDIO_BEGIN);

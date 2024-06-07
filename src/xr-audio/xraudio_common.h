@@ -56,18 +56,8 @@
 
 #define XRAUDIO_INPUT_KWD_MAX_CHANNEL_QTY      (XRAUDIO_INPUT_MAX_CHANNEL_QTY)     ///< Input channel quantity audio to keyword detector
 
-#define XRAUDIO_ADPCM_XVP_COMMAND_ID_MIN       (0x20)    ///< Minimum bound of command id as defined by XVP Spec.
-#define XRAUDIO_ADPCM_XVP_COMMAND_ID_MAX       (0x3F)    ///< Maximum bound of command id as defined by XVP Spec.
-
-#define XRAUDIO_ADPCM_SKY_COMMAND_ID_MIN       (0x00)    ///< Minimum bound of command id as defined by SKY Voice Spec.
-#define XRAUDIO_ADPCM_SKY_COMMAND_ID_MAX       (0xFF)    ///< Maximum bound of command id as defined by SKY Voice Spec.
-
-
-#define XRAUDIO_INPUT_ADPCM_XVP_FRAME_SAMPLE_QTY   (182)
-#define XRAUDIO_INPUT_ADPCM_XVP_BUFFER_SIZE         (95)
-
-#define XRAUDIO_INPUT_ADPCM_SKY_FRAME_SAMPLE_QTY   (192)
-#define XRAUDIO_INPUT_ADPCM_SKY_BUFFER_SIZE        (100)
+#define XRAUDIO_INPUT_ADPCM_FRAME_SAMPLE_QTY       (272)
+#define XRAUDIO_INPUT_ADPCM_BUFFER_SIZE            (140)
 
 #define XRAUDIO_INPUT_OPUS_FRAME_SAMPLE_QTY        (320)
 #define XRAUDIO_INPUT_OPUS_BUFFER_SIZE              (95)
@@ -137,16 +127,14 @@ typedef enum {
 /// @brief Audio Encoding Types
 /// @details The encoding enumeration indicates all the valid audio encoding types which may be supported by xraudio.
 typedef enum {
-   XRAUDIO_ENCODING_PCM       = 0, ///< PCM encoding (16-bit integer little endian)
-   XRAUDIO_ENCODING_PCM_RAW   = 1, ///< Raw unprocessed PCM encoding (32-bit integer little endian)
-   XRAUDIO_ENCODING_MP3       = 2, ///< MP3 encoding is specified
-   XRAUDIO_ENCODING_ADPCM_XVP = 3, ///< ADPCM encoding (with XVP framing)
-   XRAUDIO_ENCODING_ADPCM_SKY = 4, ///< ADPCM encoding (with SKY framing)
-   XRAUDIO_ENCODING_ADPCM     = 5, ///< ADPCM encoding (standard)
-   XRAUDIO_ENCODING_OPUS_XVP  = 6, ///< OPUS encoding (with XVP framing)
-   XRAUDIO_ENCODING_OPUS      = 7, ///< OPUS encoding (standard)
-   XRAUDIO_ENCODING_INVALID   = 8, ///< Invalid encoding
-} xraudio_encoding_t;
+   XRAUDIO_ENCODING_PCM         = 0, ///< PCM encoding (16-bit integer little endian)
+   XRAUDIO_ENCODING_PCM_RAW     = 1, ///< Raw unprocessed PCM encoding (32-bit integer little endian)
+   XRAUDIO_ENCODING_ADPCM_FRAME = 2, ///< ADPCM encoding (with framing)
+   XRAUDIO_ENCODING_ADPCM       = 3, ///< ADPCM encoding (standard)
+   XRAUDIO_ENCODING_OPUS_XVP    = 4, ///< OPUS encoding (with XVP framing)
+   XRAUDIO_ENCODING_OPUS        = 5, ///< OPUS encoding (standard)
+   XRAUDIO_ENCODING_INVALID     = 6, ///< Invalid encoding
+} xraudio_encoding_type_t;
 
 /// @brief Audio stream latency mode Types
 /// @details The audio stream latency enumeration indicates all the latency modes supported by xraudio.
@@ -182,6 +170,24 @@ typedef float           xraudio_volume_step_size_t;
 /// @{
 /// @brief Structure definitions
 /// @details The xraudio client api provides structures that are used in function calls.
+
+typedef struct {
+   uint8_t size_packet;
+   uint8_t size_header;
+   uint8_t offset_step_size_index;
+   uint8_t offset_predicted_sample_lsb;
+   uint8_t offset_predicted_sample_msb;
+   uint8_t offset_sequence_value;
+   uint8_t sequence_value_min;
+   uint8_t sequence_value_max;
+} xraudio_adpcm_frame_t;
+
+typedef struct {
+   xraudio_encoding_type_t type;
+   union {
+      xraudio_adpcm_frame_t adpcm_frame;
+   } value;
+} xraudio_encoding_t;
 
 /// @brief xraudio input format structure
 /// @details The input format for incoming audio data.
@@ -240,7 +246,7 @@ const char *     xraudio_channel_qty_str(unsigned char channel_qty);
 /// @brief Convert the container type to a string
 const char *     xraudio_container_str(xraudio_container_t type);
 /// @brief Convert the encoding type to a string
-const char *     xraudio_encoding_str(xraudio_encoding_t type);
+const char *     xraudio_encoding_str(xraudio_encoding_type_t type);
 /// @brief Convert the xraudio_power_mode_t type to a string
 const char *     xraudio_power_mode_str(xraudio_power_mode_t type);
 

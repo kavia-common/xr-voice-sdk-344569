@@ -59,9 +59,9 @@
 #define XRAUDIO_INPUT_BEAM_INDEX_NONE      (0xFF)
 
 #ifdef XRAUDIO_DECODE_OPUS
-#define XRAUDIO_INPUT_EXTERNAL_FRAME_SAMPLE_QTY MAX(XRAUDIO_INPUT_OPUS_FRAME_SAMPLE_QTY, MAX(XRAUDIO_INPUT_ADPCM_XVP_FRAME_SAMPLE_QTY, XRAUDIO_INPUT_ADPCM_SKY_FRAME_SAMPLE_QTY))
+#define XRAUDIO_INPUT_EXTERNAL_FRAME_SAMPLE_QTY MAX(XRAUDIO_INPUT_OPUS_FRAME_SAMPLE_QTY, XRAUDIO_INPUT_ADPCM_FRAME_SAMPLE_QTY)
 #else
-#define XRAUDIO_INPUT_EXTERNAL_FRAME_SAMPLE_QTY MAX(XRAUDIO_INPUT_ADPCM_XVP_FRAME_SAMPLE_QTY, XRAUDIO_INPUT_ADPCM_SKY_FRAME_SAMPLE_QTY)
+#define XRAUDIO_INPUT_EXTERNAL_FRAME_SAMPLE_QTY XRAUDIO_INPUT_ADPCM_FRAME_SAMPLE_QTY
 #endif
 
 #define XRAUDIO_OUTPUT_FRAME_SIZE_MAX    (XRAUDIO_OUTPUT_FRAME_PERIOD * XRAUDIO_OUTPUT_MAX_SAMPLE_SIZE * XRAUDIO_OUTPUT_MAX_CHANNEL_QTY * XRAUDIO_OUTPUT_MAX_SAMPLE_RATE / 1000) // X ms @ speaker sample rate (use microphone sample size and sample rate)
@@ -73,14 +73,12 @@
 #define STSF_DOA_MULT    (10)               /* direction of arrival angle multiplier */
 #define KEYWORD_TRIGGER_DETECT_THRESHOLD (5) /* Cumulative frames after trigger from all detectors before informing xraudio */
 
-#define CAPTURE_INTERNAL_EXT_WAV       ".wav"
-#define CAPTURE_INTERNAL_EXT_PCM       ".pcm"
-#define CAPTURE_INTERNAL_EXT_MP3       ".mp3"
-#define CAPTURE_INTERNAL_EXT_ADPCM_XVP ".adpcm.xvp"
-#define CAPTURE_INTERNAL_EXT_ADPCM_SKY ".adpcm.sky"
-#define CAPTURE_INTERNAL_EXT_ADPCM     ".adpcm"
-#define CAPTURE_INTERNAL_EXT_OPUS_XVP  ".opus.xvp"
-#define CAPTURE_INTERNAL_EXT_OPUS      ".opus"
+#define CAPTURE_INTERNAL_EXT_WAV         ".wav"
+#define CAPTURE_INTERNAL_EXT_PCM         ".pcm"
+#define CAPTURE_INTERNAL_EXT_ADPCM_FRAME ".adpcm.frame"
+#define CAPTURE_INTERNAL_EXT_ADPCM       ".adpcm"
+#define CAPTURE_INTERNAL_EXT_OPUS_XVP    ".opus.xvp"
+#define CAPTURE_INTERNAL_EXT_OPUS        ".opus"
 
 #ifndef CAPTURE_INTERNAL_FILENAME_PREFIX
 #define CAPTURE_INTERNAL_FILENAME_PREFIX "vsdk_capture"
@@ -88,15 +86,13 @@
 
 #define CAPTURE_INTERNAL_FILENAME_INDEX_FORMAT "_%05u"
 
-#define CAPTURE_INTERNAL_FILENAME_WAV       "%s/" CAPTURE_INTERNAL_FILENAME_PREFIX CAPTURE_INTERNAL_FILENAME_INDEX_FORMAT "%s%s" CAPTURE_INTERNAL_EXT_WAV
-#define CAPTURE_INTERNAL_FILENAME_MP3       "%s/" CAPTURE_INTERNAL_FILENAME_PREFIX CAPTURE_INTERNAL_FILENAME_INDEX_FORMAT "%s%s" CAPTURE_INTERNAL_EXT_MP3
-#define CAPTURE_INTERNAL_FILENAME_ADPCM_XVP "%s/" CAPTURE_INTERNAL_FILENAME_PREFIX CAPTURE_INTERNAL_FILENAME_INDEX_FORMAT "%s%s" CAPTURE_INTERNAL_EXT_ADPCM_XVP
-#define CAPTURE_INTERNAL_FILENAME_ADPCM_SKY "%s/" CAPTURE_INTERNAL_FILENAME_PREFIX CAPTURE_INTERNAL_FILENAME_INDEX_FORMAT "%s%s" CAPTURE_INTERNAL_EXT_ADPCM_SKY
-#define CAPTURE_INTERNAL_FILENAME_ADPCM     "%s/" CAPTURE_INTERNAL_FILENAME_PREFIX CAPTURE_INTERNAL_FILENAME_INDEX_FORMAT "%s%s" CAPTURE_INTERNAL_EXT_ADPCM
-#define CAPTURE_INTERNAL_FILENAME_OPUS_XVP  "%s/" CAPTURE_INTERNAL_FILENAME_PREFIX CAPTURE_INTERNAL_FILENAME_INDEX_FORMAT "%s%s" CAPTURE_INTERNAL_EXT_OPUS_XVP
-#define CAPTURE_INTERNAL_FILENAME_OPUS      "%s/" CAPTURE_INTERNAL_FILENAME_PREFIX CAPTURE_INTERNAL_FILENAME_INDEX_FORMAT "%s%s" CAPTURE_INTERNAL_EXT_OPUS
+#define CAPTURE_INTERNAL_FILENAME_WAV         "%s/" CAPTURE_INTERNAL_FILENAME_PREFIX CAPTURE_INTERNAL_FILENAME_INDEX_FORMAT "%s%s" CAPTURE_INTERNAL_EXT_WAV
+#define CAPTURE_INTERNAL_FILENAME_ADPCM_FRAME "%s/" CAPTURE_INTERNAL_FILENAME_PREFIX CAPTURE_INTERNAL_FILENAME_INDEX_FORMAT "%s%s" CAPTURE_INTERNAL_EXT_ADPCM_FRAME
+#define CAPTURE_INTERNAL_FILENAME_ADPCM       "%s/" CAPTURE_INTERNAL_FILENAME_PREFIX CAPTURE_INTERNAL_FILENAME_INDEX_FORMAT "%s%s" CAPTURE_INTERNAL_EXT_ADPCM
+#define CAPTURE_INTERNAL_FILENAME_OPUS_XVP    "%s/" CAPTURE_INTERNAL_FILENAME_PREFIX CAPTURE_INTERNAL_FILENAME_INDEX_FORMAT "%s%s" CAPTURE_INTERNAL_EXT_OPUS_XVP
+#define CAPTURE_INTERNAL_FILENAME_OPUS        "%s/" CAPTURE_INTERNAL_FILENAME_PREFIX CAPTURE_INTERNAL_FILENAME_INDEX_FORMAT "%s%s" CAPTURE_INTERNAL_EXT_OPUS
 
-#define CAPTURE_INTERNAL_FILENAME_SIZE_MAX (sizeof(CAPTURE_INTERNAL_FILENAME_ADPCM_XVP) - 2 + XRAUDIO_STREAM_ID_SIZE_MAX)
+#define CAPTURE_INTERNAL_FILENAME_SIZE_MAX (sizeof(CAPTURE_INTERNAL_FILENAME_ADPCM_FRAME) - 2 + XRAUDIO_STREAM_ID_SIZE_MAX)
 
 #define PCM_32_BIT_MAX ( 2147483647)
 #define PCM_32_BIT_MIN (-2147483648)
@@ -642,11 +638,11 @@ void *xraudio_main_thread(void *param) {
    #ifdef XRAUDIO_KWD_ENABLED
    state->record.fd                   = -1;
    #endif
-   state->record.format_in            = (xraudio_input_format_t) { .container   = XRAUDIO_CONTAINER_INVALID,
-                                                                   .encoding    = XRAUDIO_ENCODING_INVALID,
-                                                                   .sample_rate = XRAUDIO_INPUT_DEFAULT_SAMPLE_RATE,
-                                                                   .sample_size = XRAUDIO_INPUT_DEFAULT_SAMPLE_SIZE,
-                                                                   .channel_qty = XRAUDIO_INPUT_DEFAULT_CHANNEL_QTY };
+   state->record.format_in            = (xraudio_input_format_t) { .container     = XRAUDIO_CONTAINER_INVALID,
+                                                                   .encoding.type = XRAUDIO_ENCODING_INVALID,
+                                                                   .sample_rate   = XRAUDIO_INPUT_DEFAULT_SAMPLE_RATE,
+                                                                   .sample_size   = XRAUDIO_INPUT_DEFAULT_SAMPLE_SIZE,
+                                                                   .channel_qty   = XRAUDIO_INPUT_DEFAULT_CHANNEL_QTY };
    state->record.timeout                = 0;
    state->record.frame_group_index      = 0;
    state->record.frame_size_in          = 0;
@@ -707,18 +703,18 @@ void *xraudio_main_thread(void *param) {
       instance->capture_internal.active                  = false;
       instance->capture_internal.native.fd               = -1;
       instance->capture_internal.native.audio_data_size  = 0;
-      instance->capture_internal.native.format           = (xraudio_input_format_t) { .container   = XRAUDIO_CONTAINER_INVALID,
-                                                                                      .encoding    = XRAUDIO_ENCODING_INVALID,
-                                                                                      .sample_rate = XRAUDIO_INPUT_DEFAULT_SAMPLE_RATE,
-                                                                                      .sample_size = XRAUDIO_INPUT_DEFAULT_SAMPLE_SIZE,
-                                                                                      .channel_qty = XRAUDIO_INPUT_DEFAULT_CHANNEL_QTY };
+      instance->capture_internal.native.format           = (xraudio_input_format_t) { .container     = XRAUDIO_CONTAINER_INVALID,
+                                                                                      .encoding.type = XRAUDIO_ENCODING_INVALID,
+                                                                                      .sample_rate   = XRAUDIO_INPUT_DEFAULT_SAMPLE_RATE,
+                                                                                      .sample_size   = XRAUDIO_INPUT_DEFAULT_SAMPLE_SIZE,
+                                                                                      .channel_qty   = XRAUDIO_INPUT_DEFAULT_CHANNEL_QTY };
       instance->capture_internal.decoded.fd              = -1;
       instance->capture_internal.decoded.audio_data_size = 0;
-      instance->capture_internal.decoded.format          = (xraudio_input_format_t) { .container   = XRAUDIO_CONTAINER_INVALID,
-                                                                                      .encoding    = XRAUDIO_ENCODING_INVALID,
-                                                                                      .sample_rate = XRAUDIO_INPUT_DEFAULT_SAMPLE_RATE,
-                                                                                      .sample_size = XRAUDIO_INPUT_DEFAULT_SAMPLE_SIZE,
-                                                                                      .channel_qty = XRAUDIO_INPUT_DEFAULT_CHANNEL_QTY };
+      instance->capture_internal.decoded.format          = (xraudio_input_format_t) { .container     = XRAUDIO_CONTAINER_INVALID,
+                                                                                      .encoding.type = XRAUDIO_ENCODING_INVALID,
+                                                                                      .sample_rate   = XRAUDIO_INPUT_DEFAULT_SAMPLE_RATE,
+                                                                                      .sample_size   = XRAUDIO_INPUT_DEFAULT_SAMPLE_SIZE,
+                                                                                      .channel_qty   = XRAUDIO_INPUT_DEFAULT_CHANNEL_QTY };
 
    }
 
@@ -1263,13 +1259,12 @@ void xraudio_msg_record_start(xraudio_thread_state_t *state, void *msg) {
    bool decoding = false;
 
    if(external_src) {
-      xraudio_encoding_t encoding_in  = state->record.external_format.encoding;
-      xraudio_encoding_t encoding_out = instance->format_out.encoding;
+      xraudio_encoding_type_t encoding_in  = state->record.external_format.encoding.type;
+      xraudio_encoding_type_t encoding_out = instance->format_out.encoding.type;
+      xraudio_adpcm_frame_t *adpcm_frame   = &state->record.external_format.encoding.value.adpcm_frame;
       uint32_t frame_duration;
-      if (encoding_in == XRAUDIO_ENCODING_ADPCM_XVP) {
-         frame_duration = 1000 * 1000 * XRAUDIO_INPUT_ADPCM_XVP_FRAME_SAMPLE_QTY / state->record.external_format.sample_rate;
-      } else if (encoding_in == XRAUDIO_ENCODING_ADPCM_SKY) {
-         frame_duration = 1000 * 1000 * XRAUDIO_INPUT_ADPCM_SKY_FRAME_SAMPLE_QTY / state->record.external_format.sample_rate;
+      if (encoding_in == XRAUDIO_ENCODING_ADPCM_FRAME) {
+         frame_duration = 1000 * 1000 * 2 * (adpcm_frame->size_packet - adpcm_frame->size_header) / state->record.external_format.sample_rate;
       } else {
          frame_duration = 20000;
       }
@@ -1277,18 +1272,13 @@ void xraudio_msg_record_start(xraudio_thread_state_t *state, void *msg) {
          xraudio_encoding_parameters_get(&state->record.external_format, frame_duration, &state->record.external_frame_size_in, record->stream_time_minimum, &instance->stream_time_min_value);
          state->record.external_frame_size_out = state->record.external_frame_size_in;
          XLOGD_INFO("native format <%s> frame size <%u>", xraudio_encoding_str(encoding_in), state->record.external_frame_size_in);
-      } else if(encoding_in == XRAUDIO_ENCODING_ADPCM_SKY && encoding_out == XRAUDIO_ENCODING_PCM) {
-         state->record.external_frame_size_in = XRAUDIO_INPUT_ADPCM_SKY_BUFFER_SIZE;
+      } else if(encoding_in == XRAUDIO_ENCODING_ADPCM_FRAME && encoding_out == XRAUDIO_ENCODING_PCM) {
+         state->record.external_frame_size_in = adpcm_frame->size_packet;
          xraudio_encoding_parameters_get(&instance->format_out, frame_duration, &state->record.external_frame_size_out, record->stream_time_minimum, &instance->stream_time_min_value);
          XLOGD_INFO("decoding <%s> to <%s> frame size in <%u> out <%u>", xraudio_encoding_str(encoding_in), xraudio_encoding_str(encoding_out), state->record.external_frame_size_in, state->record.external_frame_size_out);
          decoding = true;
-      } else if(encoding_in == XRAUDIO_ENCODING_ADPCM_XVP && encoding_out == XRAUDIO_ENCODING_PCM) {
-         state->record.external_frame_size_in = XRAUDIO_INPUT_ADPCM_XVP_BUFFER_SIZE;
-         xraudio_encoding_parameters_get(&instance->format_out, frame_duration, &state->record.external_frame_size_out, record->stream_time_minimum, &instance->stream_time_min_value);
-         XLOGD_INFO("decoding <%s> to <%s> frame size in <%u> out <%u>", xraudio_encoding_str(encoding_in), xraudio_encoding_str(encoding_out), state->record.external_frame_size_in, state->record.external_frame_size_out);
-         decoding = true;
-      } else if(encoding_in == XRAUDIO_ENCODING_ADPCM_XVP && encoding_out == XRAUDIO_ENCODING_ADPCM) {
-         state->record.external_frame_size_in = XRAUDIO_INPUT_ADPCM_XVP_BUFFER_SIZE;
+      } else if(encoding_in == XRAUDIO_ENCODING_ADPCM_FRAME && encoding_out == XRAUDIO_ENCODING_ADPCM) {
+         state->record.external_frame_size_in = adpcm_frame->size_packet;
          xraudio_encoding_parameters_get(&instance->format_out, frame_duration, &state->record.external_frame_size_out, record->stream_time_minimum, &instance->stream_time_min_value);
          XLOGD_INFO("decoding <%s> to <%s> frame size in <%u> out <%u>", xraudio_encoding_str(encoding_in), xraudio_encoding_str(encoding_out), state->record.external_frame_size_in, state->record.external_frame_size_out);
          decoding = true;
@@ -1346,7 +1336,7 @@ void xraudio_msg_record_start(xraudio_thread_state_t *state, void *msg) {
       }
       #endif
 
-      if(instance->format_out.encoding != XRAUDIO_ENCODING_PCM_RAW && instance->latency_mode != XRAUDIO_STREAM_LATENCY_NORMAL && state->record.latency_mode != instance->latency_mode) {
+      if(instance->format_out.encoding.type != XRAUDIO_ENCODING_PCM_RAW && instance->latency_mode != XRAUDIO_STREAM_LATENCY_NORMAL && state->record.latency_mode != instance->latency_mode) {
          #ifdef XRAUDIO_KWD_ENABLED
          if(!xraudio_hal_input_stream_latency_set(state->params.hal_input_obj, instance->latency_mode)) {
             XLOGD_ERROR("unable to set hal input latency mode <%s>", xraudio_stream_latency_mode_str(instance->latency_mode));
@@ -1359,7 +1349,7 @@ void xraudio_msg_record_start(xraudio_thread_state_t *state, void *msg) {
       }
 
       #ifdef XRAUDIO_KWD_ENABLED
-      if(instance->format_out.encoding == XRAUDIO_ENCODING_PCM_RAW) { // Set raw mic mode
+      if(instance->format_out.encoding.type == XRAUDIO_ENCODING_PCM_RAW) { // Set raw mic mode
          instance->raw_mic_enable = true;
          if(xraudio_hal_input_test_mode(state->params.hal_input_obj, true)) {
             XLOGD_INFO("hal input set to raw mic test mode");
@@ -1372,7 +1362,7 @@ void xraudio_msg_record_start(xraudio_thread_state_t *state, void *msg) {
 
          // Dump pre detection samples since all audio needs to come after test mode is enabled
          instance->pre_detection_sample_qty = 0;
-      } else if(instance->format_out.encoding == XRAUDIO_ENCODING_PCM && instance->format_out.sample_size > 2) {
+      } else if(instance->format_out.encoding.type == XRAUDIO_ENCODING_PCM && instance->format_out.sample_size > 2) {
          // Dump pre detection samples for 32-bit PCM since they are not available until circular buffer is converted from float to int32_t (no use case for this yet)
          instance->pre_detection_sample_qty = 0;
       }
@@ -1570,11 +1560,11 @@ void xraudio_msg_capture_start(xraudio_thread_state_t *state, void *msg) {
    xraudio_pcm_range_t    *pcm_range    = NULL;
 
    xraudio_input_format_t format_16k_16bit_mono;
-   format_16k_16bit_mono.container   = capture->container;
-   format_16k_16bit_mono.encoding    = XRAUDIO_ENCODING_PCM;
-   format_16k_16bit_mono.sample_rate = 16000;
-   format_16k_16bit_mono.sample_size = 2;
-   format_16k_16bit_mono.channel_qty = 1;
+   format_16k_16bit_mono.container     = capture->container;
+   format_16k_16bit_mono.encoding.type = XRAUDIO_ENCODING_PCM;
+   format_16k_16bit_mono.sample_rate   = 16000;
+   format_16k_16bit_mono.sample_size   = 2;
+   format_16k_16bit_mono.channel_qty   = 1;
 
    for(uint8_t chan = 0; chan < chan_qty; chan++) {
       capture_file = &state->record.capture_session.input[chan].file;
@@ -1703,11 +1693,11 @@ void xraudio_msg_capture_start(xraudio_thread_state_t *state, void *msg) {
          }
 
          if(instance->source != XRAUDIO_DEVICE_INPUT_NONE) {
-            capture_file->format.container   = capture->container;
-            capture_file->format.encoding    = XRAUDIO_ENCODING_PCM;
-            capture_file->format.sample_rate = 16000;
-            capture_file->format.sample_size = instance->format_out.sample_size;
-            capture_file->format.channel_qty = instance->format_out.channel_qty;
+            capture_file->format.container     = capture->container;
+            capture_file->format.encoding.type = XRAUDIO_ENCODING_PCM;
+            capture_file->format.sample_rate   = 16000;
+            capture_file->format.sample_size   = instance->format_out.sample_size;
+            capture_file->format.channel_qty   = instance->format_out.channel_qty;
          } else {
             capture_file->format = format_16k_16bit_mono;
          }
@@ -2285,7 +2275,7 @@ void xraudio_msg_input_source_fd_set(xraudio_thread_state_t *state, void *msg) {
       state->record.external_callback  = input_source_fd_set->callback;
       state->record.external_user_data = input_source_fd_set->user_data;
 
-      XLOGD_INFO("src <%s> fd <%d> encoding <%s>", xraudio_devices_input_str(input_source_fd_set->source), state->record.external_fd, xraudio_encoding_str(state->record.external_format.encoding));
+      XLOGD_INFO("src <%s> fd <%d> encoding <%s>", xraudio_devices_input_str(input_source_fd_set->source), state->record.external_fd, xraudio_encoding_str(state->record.external_format.encoding.type));
    }
 
    if(input_source_fd_set->semaphore != NULL) {
@@ -3035,11 +3025,11 @@ int xraudio_in_write_to_keyword_detector(xraudio_devices_input_t source, xraudio
             xraudio_capture_point_t capture_point;
             const char *extension = (session->capture_session.container == XRAUDIO_CONTAINER_WAV) ? CAPTURE_INTERNAL_EXT_WAV : CAPTURE_INTERNAL_EXT_PCM;
 
-            capture_point.file.format.container   = session->capture_session.container;
-            capture_point.file.format.encoding    = XRAUDIO_ENCODING_PCM;
-            capture_point.file.format.channel_qty = 1;
-            capture_point.file.format.sample_size = 3;
-            capture_point.file.format.sample_rate = 16000;
+            capture_point.file.format.container     = session->capture_session.container;
+            capture_point.file.format.encoding.type = XRAUDIO_ENCODING_PCM;
+            capture_point.file.format.channel_qty   = 1;
+            capture_point.file.format.sample_size   = 3;
+            capture_point.file.format.sample_rate   = 16000;
 
 
             if(sample_qty[0] > 0) {
@@ -3443,7 +3433,7 @@ int xraudio_in_write_to_pipe(xraudio_devices_input_t source, xraudio_main_thread
 
    if(frame_group_index >= instance->frame_group_qty || flush_audio_data) {
       #ifdef XRAUDIO_KWD_ENABLED
-      if(instance->format_out.encoding == XRAUDIO_ENCODING_PCM_RAW && instance->raw_mic_frame_skip > 0) {
+      if(instance->format_out.encoding.type == XRAUDIO_ENCODING_PCM_RAW && instance->raw_mic_frame_skip > 0) {
          instance->raw_mic_frame_skip--;
       } else 
       #endif
@@ -3451,10 +3441,10 @@ int xraudio_in_write_to_pipe(xraudio_devices_input_t source, xraudio_main_thread
          size_t data_size;
          void * data_ptr;
 
-         if(instance->format_out.encoding == XRAUDIO_ENCODING_PCM_RAW) {
+         if(instance->format_out.encoding.type == XRAUDIO_ENCODING_PCM_RAW) {
             data_size = session->hal_mic_frame_size;
             data_ptr  = session->hal_mic_frame_ptr;
-         } else if(instance->format_out.encoding == XRAUDIO_ENCODING_PCM && instance->format_out.sample_size == 4) { // 32-bit PCM
+         } else if(instance->format_out.encoding.type == XRAUDIO_ENCODING_PCM && instance->format_out.sample_size == 4) { // 32-bit PCM
             if(instance->format_out.channel_qty > 1) { // All channels
                data_size = session->hal_mic_frame_size;
                data_ptr  = session->hal_mic_frame_ptr;
@@ -4337,22 +4327,14 @@ bool xraudio_in_capture_internal_filename_get(char *filename, const char *dir_pa
       separator = "";
       stream_id = "";
    }
-   switch(encoding) {
+   switch(encoding.type) {
       case XRAUDIO_ENCODING_PCM:
       case XRAUDIO_ENCODING_PCM_RAW: {
          snprintf(filename, filename_size, CAPTURE_INTERNAL_FILENAME_WAV, dir_path, file_index, separator, stream_id);
          break;
       }
-      case XRAUDIO_ENCODING_MP3: {
-         snprintf(filename, filename_size, CAPTURE_INTERNAL_FILENAME_MP3, dir_path, file_index, separator, stream_id);
-         break;
-      }
-      case XRAUDIO_ENCODING_ADPCM_XVP: {
-         snprintf(filename, filename_size, CAPTURE_INTERNAL_FILENAME_ADPCM_XVP, dir_path, file_index, separator, stream_id);
-         break;
-      }
-      case XRAUDIO_ENCODING_ADPCM_SKY: {
-         snprintf(filename, filename_size, CAPTURE_INTERNAL_FILENAME_ADPCM_SKY, dir_path, file_index, separator, stream_id);
+      case XRAUDIO_ENCODING_ADPCM_FRAME: {
+         snprintf(filename, filename_size, CAPTURE_INTERNAL_FILENAME_ADPCM_FRAME, dir_path, file_index, separator, stream_id);
          break;
       }
       case XRAUDIO_ENCODING_ADPCM: {
@@ -4368,7 +4350,7 @@ bool xraudio_in_capture_internal_filename_get(char *filename, const char *dir_pa
          break;
       }
       default:
-         XLOGD_ERROR("Unsupported encoding <%s>", xraudio_encoding_str(encoding));
+         XLOGD_ERROR("Unsupported encoding <%s>", xraudio_encoding_str(encoding.type));
          return(false);
    }
    return(true);
@@ -4385,11 +4367,11 @@ void xraudio_in_capture_internal_input_begin(xraudio_input_format_t *native, xra
    if(decoded != NULL) {
       capture_instance->decoded.format = *decoded;
    } else {
-      capture_instance->decoded.format = (xraudio_input_format_t) { .container   = XRAUDIO_CONTAINER_INVALID,
-                                                                    .encoding    = XRAUDIO_ENCODING_INVALID,
-                                                                    .sample_rate = XRAUDIO_INPUT_DEFAULT_SAMPLE_RATE,
-                                                                    .sample_size = XRAUDIO_INPUT_DEFAULT_SAMPLE_SIZE,
-                                                                    .channel_qty = XRAUDIO_INPUT_DEFAULT_CHANNEL_QTY };
+      capture_instance->decoded.format = (xraudio_input_format_t) { .container     = XRAUDIO_CONTAINER_INVALID,
+                                                                    .encoding.type = XRAUDIO_ENCODING_INVALID,
+                                                                    .sample_rate   = XRAUDIO_INPUT_DEFAULT_SAMPLE_RATE,
+                                                                    .sample_size   = XRAUDIO_INPUT_DEFAULT_SAMPLE_SIZE,
+                                                                    .channel_qty   = XRAUDIO_INPUT_DEFAULT_CHANNEL_QTY };
    }
 
    for(uint32_t index = 0; index < 2; index++) {
@@ -4436,9 +4418,9 @@ void xraudio_in_capture_internal_input_begin(xraudio_input_format_t *native, xra
       xraudio_capture_file_delete(capture_internal->dir_path, capture_internal->file_index);
 
       capture->audio_data_size    = 0;
-      capture->format.container = (capture->format.encoding == XRAUDIO_ENCODING_PCM || capture->format.encoding == XRAUDIO_ENCODING_PCM_RAW) ? XRAUDIO_CONTAINER_WAV : XRAUDIO_CONTAINER_NONE;
+      capture->format.container = (capture->format.encoding.type == XRAUDIO_ENCODING_PCM || capture->format.encoding.type == XRAUDIO_ENCODING_PCM_RAW) ? XRAUDIO_CONTAINER_WAV : XRAUDIO_CONTAINER_NONE;
 
-      XLOGD_INFO("%s file <%s> container <%s> encoding <%s> chan_qty <%u> %u Hz %u-bit", (index == 0) ? "native" : "decoded", filename, xraudio_container_str(capture->format.container), xraudio_encoding_str(capture->format.encoding), capture->format.channel_qty, capture->format.sample_rate, (capture->format.sample_size <= 2) ? capture->format.sample_size * 8 : 24 );
+      XLOGD_INFO("%s file <%s> container <%s> encoding <%s> chan_qty <%u> %u Hz %u-bit", (index == 0) ? "native" : "decoded", filename, xraudio_container_str(capture->format.container), xraudio_encoding_str(capture->format.encoding.type), capture->format.channel_qty, capture->format.sample_rate, (capture->format.sample_size <= 2) ? capture->format.sample_size * 8 : 24 );
 
       errno = 0;
       capture->fd = open(filename, XRAUDIO_CAPTURE_FILE_FLAGS, XRAUDIO_CAPTURE_FILE_MODE);
@@ -4501,7 +4483,7 @@ void xraudio_in_capture_internal_input_begin(xraudio_input_format_t *native, xra
 void xraudio_in_capture_internal_end(xraudio_capture_instance_t *capture_instancce) {
    xraudio_capture_file_t *captures[2];
    captures[0] = &capture_instancce->native;
-   captures[1] = (capture_instancce->decoded.format.encoding != XRAUDIO_ENCODING_INVALID) ? &capture_instancce->decoded : NULL;
+   captures[1] = (capture_instancce->decoded.format.encoding.type != XRAUDIO_ENCODING_INVALID) ? &capture_instancce->decoded : NULL;
 
    for(uint32_t index = 0; index < 2; index++) {
       xraudio_capture_file_t *capture = captures[index];
@@ -4521,11 +4503,11 @@ void xraudio_in_capture_internal_end(xraudio_capture_instance_t *capture_instanc
          capture->fd = -1;
       }
       capture->audio_data_size = 0;
-      capture->format = (xraudio_input_format_t) { .container   = XRAUDIO_CONTAINER_INVALID,
-                                                   .encoding    = XRAUDIO_ENCODING_INVALID,
-                                                   .sample_rate = XRAUDIO_INPUT_DEFAULT_SAMPLE_RATE,
-                                                   .sample_size = XRAUDIO_INPUT_DEFAULT_SAMPLE_SIZE,
-                                                   .channel_qty = XRAUDIO_INPUT_DEFAULT_CHANNEL_QTY };
+      capture->format = (xraudio_input_format_t) { .container     = XRAUDIO_CONTAINER_INVALID,
+                                                   .encoding.type = XRAUDIO_ENCODING_INVALID,
+                                                   .sample_rate   = XRAUDIO_INPUT_DEFAULT_SAMPLE_RATE,
+                                                   .sample_size   = XRAUDIO_INPUT_DEFAULT_SAMPLE_SIZE,
+                                                   .channel_qty   = XRAUDIO_INPUT_DEFAULT_CHANNEL_QTY };
    }
    capture_instancce->active = false;
 }
@@ -4595,7 +4577,7 @@ int xraudio_in_capture_internal_to_file(xraudio_session_record_t *session, uint8
    }
    #endif
 
-   if(capture_file->format.encoding == XRAUDIO_ENCODING_OPUS_XVP || capture_file->format.encoding == XRAUDIO_ENCODING_OPUS) {
+   if(capture_file->format.encoding.type == XRAUDIO_ENCODING_OPUS_XVP || capture_file->format.encoding.type == XRAUDIO_ENCODING_OPUS) {
       // OPUS packets aren't self delimiting so add the packet size to indicate the size of the next packet
       uint8_t packet_size[2];
       packet_size[0] = (data_size & 0xFF);
@@ -4952,24 +4934,27 @@ void xraudio_process_input_external_data(xraudio_main_thread_params_t *params, x
    xraudio_capture_file_t *capture_file = &instance->capture_internal.native;
    int32_t bytes_read = 0;
 
-   xraudio_encoding_t enc_input  = session->external_format.encoding;
-   xraudio_encoding_t enc_output = instance->format_out.encoding;
+   xraudio_encoding_type_t enc_input  = session->external_format.encoding.type;
+   xraudio_encoding_type_t enc_output = instance->format_out.encoding.type;
    uint8_t *inbuf = &session->external_frame_buffer[session->external_frame_group_index * session->external_frame_size_out];
    uint32_t inlen = session->external_frame_size_in;
+   #ifdef XRAUDIO_DECODE_ADPCM
+   xraudio_adpcm_frame_t *adpcm_frame = &session->external_format.encoding.value.adpcm_frame;
+   #endif
 
    switch(enc_input) {
-      case XRAUDIO_ENCODING_ADPCM_SKY: {
-         #ifdef XRAUDIO_DECODE_ADPCM
-         uint8_t command_id_min = XRAUDIO_ADPCM_SKY_COMMAND_ID_MIN;
-         uint8_t command_id_max = XRAUDIO_ADPCM_SKY_COMMAND_ID_MAX;
-         #endif
+      case XRAUDIO_ENCODING_ADPCM_FRAME: {
          if(enc_output == XRAUDIO_ENCODING_PCM) {
             #ifndef XRAUDIO_DECODE_ADPCM
             XLOGD_ERROR("ADPCM decode is not supported");
             return;
             #else
-            adpcm_t buffer[XRAUDIO_INPUT_ADPCM_SKY_BUFFER_SIZE] = {'\0'};
-            bytes_read = xraudio_external_fd_read(session, buffer, XRAUDIO_INPUT_ADPCM_SKY_BUFFER_SIZE);
+            if(adpcm_frame->size_packet > XRAUDIO_INPUT_ADPCM_BUFFER_SIZE) {
+               XLOGD_ERROR("ADPCM packet size is too big <%u>", adpcm_frame->size_packet);
+               return;
+            }
+            adpcm_t buffer[XRAUDIO_INPUT_ADPCM_BUFFER_SIZE] = {'\0'};
+            bytes_read = xraudio_external_fd_read(session, buffer, adpcm_frame->size_packet);
             if(bytes_read > 0) {
                if(instance->capture_internal.active) {
                   int rc_cap = xraudio_in_capture_internal_to_file(session, buffer, (uint32_t)bytes_read, capture_file);
@@ -4978,7 +4963,7 @@ void xraudio_process_input_external_data(xraudio_main_thread_params_t *params, x
                   }
                   capture_file = &instance->capture_internal.decoded;
                }
-               bytes_read = adpcm_decode(decoders->adpcm, buffer, bytes_read, (pcm_t *)inbuf, XRAUDIO_INPUT_ADPCM_SKY_FRAME_SAMPLE_QTY, command_id_min, command_id_max, false);
+               bytes_read = adpcm_decode(decoders->adpcm, buffer, bytes_read, (pcm_t *)inbuf, (adpcm_frame->size_packet - adpcm_frame->size_header) * 2, adpcm_frame, false);
                if(bytes_read < 0) {
                   XLOGD_ERROR("failed to decode adpcm");
                } else {
@@ -4986,60 +4971,11 @@ void xraudio_process_input_external_data(xraudio_main_thread_params_t *params, x
                }
             }
             #endif
-         } else if(enc_output == XRAUDIO_ENCODING_ADPCM_SKY) {
+         } else if(enc_output == XRAUDIO_ENCODING_ADPCM_FRAME) {
             bytes_read = xraudio_external_fd_read(session, inbuf, inlen);
             #ifdef XRAUDIO_DECODE_ADPCM
             if(bytes_read > 0) {
-               adpcm_analyze(decoders->adpcm, inbuf, inlen, command_id_min, command_id_max);
-            }
-            #endif
-         } else {
-            XLOGD_ERROR("unsupported conversion <%s> to <%s>", xraudio_encoding_str(enc_input), xraudio_encoding_str(enc_output));
-            return;
-         }
-         break;
-      }
-      case XRAUDIO_ENCODING_ADPCM_XVP: {
-         #ifdef XRAUDIO_DECODE_ADPCM
-         uint8_t command_id_min = XRAUDIO_ADPCM_XVP_COMMAND_ID_MIN;
-         uint8_t command_id_max = XRAUDIO_ADPCM_XVP_COMMAND_ID_MAX;
-         #endif
-         if(enc_output == XRAUDIO_ENCODING_PCM) {
-            #ifndef XRAUDIO_DECODE_ADPCM
-            XLOGD_ERROR("ADPCM decode is not supported");
-            return;
-            #else
-            adpcm_t buffer[XRAUDIO_INPUT_ADPCM_XVP_BUFFER_SIZE] = {'\0'};
-            bytes_read = xraudio_external_fd_read(session, buffer, XRAUDIO_INPUT_ADPCM_XVP_BUFFER_SIZE);
-            if(bytes_read > 0) {
-               if(instance->capture_internal.active) {
-                  int rc_cap = xraudio_in_capture_internal_to_file(session, buffer, (uint32_t)bytes_read, capture_file);
-                  if(rc_cap < 0) {
-                     xraudio_in_capture_internal_end(&instance->capture_internal);
-                  }
-                  capture_file = &instance->capture_internal.decoded;
-               }
-               bytes_read = adpcm_decode(decoders->adpcm, buffer, bytes_read, (pcm_t *)inbuf, XRAUDIO_INPUT_ADPCM_XVP_FRAME_SAMPLE_QTY, command_id_min, command_id_max, true);
-               if(bytes_read < 0) {
-                  XLOGD_ERROR("failed to decode adpcm");
-               } else {
-                  bytes_read *= sizeof(pcm_t);
-               }
-            }
-            #endif
-         } else if(enc_output == XRAUDIO_ENCODING_ADPCM_XVP) {
-            bytes_read = xraudio_external_fd_read(session, inbuf, inlen);
-            #ifdef XRAUDIO_DECODE_ADPCM
-            if(bytes_read > 0) {
-               adpcm_analyze(decoders->adpcm, inbuf, inlen, command_id_min, command_id_max);
-            }
-            #endif
-         } else if(enc_output == XRAUDIO_ENCODING_ADPCM) {
-            // TODO should read header first from the HAL into a temp buffer and then the payload into inbuf
-            bytes_read = xraudio_external_fd_read(session, inbuf, inlen);
-            #ifdef XRAUDIO_DECODE_ADPCM
-            if(bytes_read > 0) {
-               bytes_read = adpcm_deframe(decoders->adpcm, inbuf, bytes_read, command_id_min, command_id_max);
+               adpcm_analyze(decoders->adpcm, inbuf, inlen, adpcm_frame);
             }
             #endif
          } else {
@@ -5232,30 +5168,16 @@ void xraudio_process_input_external_data(xraudio_main_thread_params_t *params, x
          } else if(instance->callback != NULL){
             switch(enc_input) {
             #ifdef XRAUDIO_DECODE_ADPCM
-               case XRAUDIO_ENCODING_ADPCM_SKY: {
+               case XRAUDIO_ENCODING_ADPCM_FRAME: {
                   xraudio_audio_stats_t stats;
                   adpcm_decode_stats_t adpcm_stats;
                   memset(&stats, 0, sizeof(stats));
                   if(adpcm_decode_stats(decoders->adpcm, &adpcm_stats)) {
-                     stats.packets_processed    = adpcm_stats.commands_processed;
-                     stats.packets_lost         = adpcm_stats.commands_lost;
-                     stats.samples_processed    = adpcm_stats.commands_processed * XRAUDIO_INPUT_ADPCM_SKY_FRAME_SAMPLE_QTY;
-                     stats.samples_lost         = adpcm_stats.commands_lost * XRAUDIO_INPUT_ADPCM_SKY_FRAME_SAMPLE_QTY;
-                     stats.decoder_failures     = adpcm_stats.failed_decodes;
-                     stats.samples_buffered_max = 0;
-                  }
-                  (*instance->callback)(instance->source, AUDIO_IN_CALLBACK_EVENT_EOS, &stats, instance->param);
-                  break;
-               }
-               case XRAUDIO_ENCODING_ADPCM_XVP: {
-                  xraudio_audio_stats_t stats;
-                  adpcm_decode_stats_t adpcm_stats;
-                  memset(&stats, 0, sizeof(stats));
-                  if(adpcm_decode_stats(decoders->adpcm, &adpcm_stats)) {
-                     stats.packets_processed    = adpcm_stats.commands_processed;
-                     stats.packets_lost         = adpcm_stats.commands_lost;
-                     stats.samples_processed    = adpcm_stats.commands_processed * XRAUDIO_INPUT_ADPCM_XVP_FRAME_SAMPLE_QTY;
-                     stats.samples_lost         = adpcm_stats.commands_lost * XRAUDIO_INPUT_ADPCM_XVP_FRAME_SAMPLE_QTY;
+                     uint32_t frame_sample_qty  = ((adpcm_frame->size_packet - adpcm_frame->size_header) * 2);
+                     stats.packets_processed    = adpcm_stats.frames_processed;
+                     stats.packets_lost         = adpcm_stats.frames_lost;
+                     stats.samples_processed    = adpcm_stats.frames_processed * frame_sample_qty;
+                     stats.samples_lost         = adpcm_stats.frames_lost * frame_sample_qty;
                      stats.decoder_failures     = adpcm_stats.failed_decodes;
                      stats.samples_buffered_max = 0;
                   }
@@ -5368,20 +5290,11 @@ bool xraudio_thread_join(xraudio_thread_t *thread) {
 }
 
 void xraudio_encoding_parameters_get(xraudio_input_format_t *format, uint32_t frame_duration, uint32_t *frame_size, uint16_t stream_time_min_ms, uint32_t *min_audio_data_len) {
-   switch(format->encoding) {
-      case XRAUDIO_ENCODING_ADPCM_XVP: {
-         *frame_size         = XRAUDIO_INPUT_ADPCM_XVP_BUFFER_SIZE;
-         *min_audio_data_len = *frame_size * (((stream_time_min_ms * 1000) + frame_duration - 1) / frame_duration); // 11.375 ms per packet
-         break;
-      }
-      case XRAUDIO_ENCODING_ADPCM_SKY: {
-         *frame_size         = XRAUDIO_INPUT_ADPCM_SKY_BUFFER_SIZE - 4;
-         *min_audio_data_len = *frame_size * (((stream_time_min_ms * 1000) + frame_duration - 1) / frame_duration); // 12 ms per packet
-         break;
-      }
-      case XRAUDIO_ENCODING_ADPCM: {
-         *frame_size         = XRAUDIO_INPUT_ADPCM_XVP_BUFFER_SIZE - 4;
-         *min_audio_data_len = *frame_size * (((stream_time_min_ms * 1000) + frame_duration - 1) / frame_duration); // 11.375 ms per packet
+   switch(format->encoding.type) {
+      case XRAUDIO_ENCODING_ADPCM:
+      case XRAUDIO_ENCODING_ADPCM_FRAME: {
+         *frame_size         = format->encoding.value.adpcm_frame.size_packet;
+         *min_audio_data_len = *frame_size * (((stream_time_min_ms * 1000) + frame_duration - 1) / frame_duration);
          break;
       }
       case XRAUDIO_ENCODING_OPUS_XVP: {
@@ -5400,7 +5313,7 @@ void xraudio_encoding_parameters_get(xraudio_input_format_t *format, uint32_t fr
          break;
       }
       default: {
-         XLOGD_ERROR("unsupported encoding <%s>", xraudio_encoding_str(format->encoding));
+         XLOGD_ERROR("unsupported encoding <%s>", xraudio_encoding_str(format->encoding.type));
          break;
       }
    }

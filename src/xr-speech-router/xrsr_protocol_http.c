@@ -240,6 +240,7 @@ void xrsr_protocol_handler_http(xrsr_src_t src, bool retry, bool user_initiated,
     msg.src             = src;
     msg.retry           = retry;
     msg.user_initiated  = user_initiated;
+    msg.input_format    = input_format;
     msg.xraudio_format  = xraudio_format;
     msg.low_latency     = low_latency;
     msg.low_cpu_util    = low_cpu_util;

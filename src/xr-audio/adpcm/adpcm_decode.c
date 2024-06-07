@@ -43,19 +43,19 @@ uint16_t table_step_size[] = {7, 8, 9, 10, 11, 12, 13, 14, 16, 17,
 int8_t table_index[] = {-1, -1, -1, -1, 2, 4, 6, 8, -1, -1, -1, -1, 2, 4, 6, 8};
 
 // Static Function Implementations
-static uint8_t command_id_next(uint8_t command_id, uint8_t command_id_min, uint8_t command_id_max) {
-    uint8_t ret = command_id + 1;
-    if(ret > command_id_max) {
-        ret = command_id_min;
+static uint8_t sequence_value_next(uint8_t sequence_value, uint8_t sequence_value_min, uint8_t sequence_value_max) {
+    uint8_t ret = sequence_value + 1;
+    if(ret > sequence_value_max) {
+        ret = sequence_value_min;
     }
     return(ret);
 }
 
-static uint8_t command_id_diff(uint8_t expected, uint8_t received, uint8_t command_id_min, uint8_t command_id_max) {
+static uint8_t sequence_value_diff(uint8_t expected, uint8_t received, uint8_t sequence_value_min, uint8_t sequence_value_max) {
     if(received > expected) {
         return(received - expected);
     } else {
-        return((command_id_max + 1 - expected) + (received - command_id_min));    
+        return((sequence_value_max + 1 - expected) + (received - sequence_value_min));
     }
 }
 
@@ -108,7 +108,7 @@ adpcm_dec_t *adpcm_decode_create() {
     // Allocate new decoder
     adpcm_dec_t *ret = (adpcm_dec_t *)malloc(sizeof(adpcm_dec_t));
     if(NULL == ret) {
-        XLOGD_ERROR("%s: failed to allocate memory for decoder object", __FUNCTION__);
+        XLOGD_ERROR("failed to allocate memory for decoder object");
         return(ret);
     }
 
@@ -121,75 +121,84 @@ adpcm_dec_t *adpcm_decode_create() {
     return(ret);
 }
 
-int32_t adpcm_deframe(adpcm_dec_t *decoder, uint8_t *inbuf, uint32_t inlen, uint8_t command_id_min, uint8_t command_id_max) {
+int32_t adpcm_deframe(adpcm_dec_t *decoder, uint8_t *inbuf, uint32_t inlen, xraudio_adpcm_frame_t *adpcm_frame) {
    // Check parameters
    if(NULL == decoder) {
-       XLOGD_ERROR("%s: decoder is null", __FUNCTION__);
+       XLOGD_ERROR("decoder is null");
        return(-1);
    } else if(NULL == inbuf) {
-       XLOGD_ERROR("%s: inbuf is null", __FUNCTION__);
+       XLOGD_ERROR("inbuf is null");
+       decoder->stats.failed_decodes += 1;
+       return(-1);
+   } else if(NULL == adpcm_frame) {
+       XLOGD_ERROR("adpcm_frame is null");
        decoder->stats.failed_decodes += 1;
        return(-1);
    } else if(ADPCM_DECODE_MAGIC_NUMBER != decoder->magic_number) {
-       XLOGD_ERROR("%s: decoder object validity test fail", __FUNCTION__);
+       XLOGD_ERROR("decoder object validity test fail");
        return(-1);
-   } else if(false == adpcm_analyze(decoder, inbuf, inlen, command_id_min, command_id_max)) {
-       XLOGD_ERROR("%s: analyzing packet failed, do not decode\n", __FUNCTION__);
+   } else if(false == adpcm_analyze(decoder, inbuf, inlen, adpcm_frame)) {
+       XLOGD_ERROR("analyzing packet failed, do not decode");
        // Decode fails has already been incremented from analyze routine
        return(-1);
    }
 
    // Shift the data to remove the header (would be nice to optimize this copy away later)
-   uint8_t *payload = &inbuf[ADPCM_HEADER_LENGTH];
-   for(uint32_t i = ADPCM_HEADER_LENGTH; i < inlen; i++) {
+   uint8_t *payload = &inbuf[adpcm_frame->size_header];
+   for(uint32_t i = adpcm_frame->size_header; i < inlen; i++) {
       *inbuf = *payload;
    }
 
-   return(inlen - ADPCM_HEADER_LENGTH);
+   return(inlen - adpcm_frame->size_header);
 }
 
-bool adpcm_analyze(adpcm_dec_t *decoder, adpcm_t *inbuf, uint32_t inlen, uint8_t command_id_min, uint8_t command_id_max) {
-    uint8_t   command_id;
+bool adpcm_analyze(adpcm_dec_t *decoder, adpcm_t *inbuf, uint32_t inlen, xraudio_adpcm_frame_t *adpcm_frame) {
+    uint8_t   sequence_value;
     uint8_t   step_size_index;
     int16_t   predicted_sample;
 
     // Check parameters
     if(NULL == decoder) {
-        XLOGD_ERROR("%s: decoder is null", __FUNCTION__);
+        XLOGD_ERROR("decoder is null");
         return(false);
     } else if(NULL == inbuf) {
-        XLOGD_ERROR("%s: inbuf is null", __FUNCTION__);
+        XLOGD_ERROR("inbuf is null");
+        decoder->stats.failed_decodes += 1;
+        return(false);
+    } else if(NULL == adpcm_frame) {
+        XLOGD_ERROR("adpcm_frame is null");
         decoder->stats.failed_decodes += 1;
         return(false);
     } else if(ADPCM_DECODE_MAGIC_NUMBER != decoder->magic_number) {
-        XLOGD_ERROR("%s: decoder object validity test fail", __FUNCTION__);
+        XLOGD_ERROR("decoder object validity test fail");
         return(false);
     }
 
     // Check if inbuf is min possible length
-    if(inlen < (ADPCM_HEADER_LENGTH + 1)) { // 8bit command id + 8bit step size index + 16bit predicted + 8bit data -- minimum case
-        XLOGD_ERROR("%s: inlen is less than minimum size (%u)", __FUNCTION__, inlen);
+    if(inlen < (adpcm_frame->size_header + 1)) { // 8bit sequence value + 8bit step size index + 16bit predicted + 8bit data -- minimum case
+        XLOGD_ERROR("inlen is less than minimum size (%u)", inlen);
         decoder->stats.failed_decodes += 1;
         return(false);
     }
 
     if(inlen > ADPCM_PACKET_LENGTH_MAX) {
-        XLOGD_WARN("%s: WARNING - inlen (%u) is greater than max supported packet length (%u)", __FUNCTION__, inlen, ADPCM_PACKET_LENGTH_MAX);
+        XLOGD_WARN("WARNING - inlen (%u) is greater than max supported packet length (%u)", inlen, ADPCM_PACKET_LENGTH_MAX);
     }
 
-    // Get command_id, step_size_index, and predicted_sample
-    command_id        = inbuf[ADPCM_INDEX_COMMAND_ID];
-    if(command_id < command_id_min || command_id > command_id_max) {
-        XLOGD_ERROR("%s: command id is out of bounds", __FUNCTION__);
+    // Get sequence_value, step_size_index, and predicted_sample
+    sequence_value = inbuf[adpcm_frame->offset_sequence_value];
+    
+    if(sequence_value < adpcm_frame->sequence_value_min || sequence_value > adpcm_frame->sequence_value_max) {
+        XLOGD_ERROR("sequence value <%u> is out of bounds - min <%u> max <%u>", sequence_value, adpcm_frame->sequence_value_min, adpcm_frame->sequence_value_max);
         decoder->stats.failed_decodes += 1;
         return(false);
     }
-    step_size_index   = inbuf[ADPCM_INDEX_STEP_SIZE_INDEX];
-    predicted_sample  = inbuf[ADPCM_INDEX_PREDICTED_SAMPLE_LSB] + (inbuf[ADPCM_INDEX_PREDICTED_SAMPLE_MSB] << 8);
+    step_size_index   = inbuf[adpcm_frame->offset_step_size_index];
+    predicted_sample  = inbuf[adpcm_frame->offset_predicted_sample_lsb] + (inbuf[adpcm_frame->offset_predicted_sample_msb] << 8);
 
     // Check if this is first packet
-    if(decoder->expected_command_id == 0) { // This is first packet.
-        decoder->expected_command_id = command_id_next(command_id, command_id_min, command_id_max);
+    if(decoder->expected_sequence_value == 0) { // This is first packet.
+        decoder->expected_sequence_value = sequence_value_next(sequence_value, adpcm_frame->sequence_value_min, adpcm_frame->sequence_value_max);
         if(step_size_index != 0) {
             decoder->stats.step_size_mismatch += 1;
         }
@@ -200,11 +209,11 @@ bool adpcm_analyze(adpcm_dec_t *decoder, adpcm_t *inbuf, uint32_t inlen, uint8_t
         }
         decoder->predicted_sample = predicted_sample;
     } else { // This is not the first packet
-        // Check the command ID
-        if(command_id != decoder->expected_command_id) {
-            decoder->stats.commands_lost += command_id_diff(decoder->expected_command_id, command_id, command_id_min, command_id_max);
+        // Check the sequence value
+        if(sequence_value != decoder->expected_sequence_value) {
+            decoder->stats.frames_lost += sequence_value_diff(decoder->expected_sequence_value, sequence_value, adpcm_frame->sequence_value_min, adpcm_frame->sequence_value_max);
         }
-        decoder->expected_command_id = command_id_next(command_id, command_id_min, command_id_max);
+        decoder->expected_sequence_value = sequence_value_next(sequence_value, adpcm_frame->sequence_value_min, adpcm_frame->sequence_value_max);
 
         // Check the step size index
         if(decoder->step_size_index != step_size_index) {
@@ -218,41 +227,45 @@ bool adpcm_analyze(adpcm_dec_t *decoder, adpcm_t *inbuf, uint32_t inlen, uint8_t
         }
         decoder->predicted_sample = predicted_sample;
     }
-    decoder->stats.commands_processed += 1;
+    decoder->stats.frames_processed += 1;
     return(true);
 }
 
-int32_t adpcm_decode(adpcm_dec_t *decoder, adpcm_t *inbuf, uint32_t inlen, pcm_t *outbuf, uint32_t outlen, uint8_t command_id_min, uint8_t command_id_max, bool is_big_endian) {
+int32_t adpcm_decode(adpcm_dec_t *decoder, adpcm_t *inbuf, uint32_t inlen, pcm_t *outbuf, uint32_t outlen, xraudio_adpcm_frame_t *adpcm_frame, bool is_big_endian) {
     uint32_t  i      = 0;
     int32_t   samples_decoded = 0;
 
     // Check parameters
     if(NULL == decoder) {
-        XLOGD_ERROR("%s: decoder is null", __FUNCTION__);
+        XLOGD_ERROR("decoder is null");
         return(-1);
     } else if(NULL == inbuf) {
-        XLOGD_ERROR("%s: inbuf is null", __FUNCTION__);
+        XLOGD_ERROR("inbuf is null");
         decoder->stats.failed_decodes += 1;
         return(-1);
     } else if(NULL == outbuf) {
-        XLOGD_ERROR("%s: outbuf is null", __FUNCTION__);
+        XLOGD_ERROR("outbuf is null");
+        decoder->stats.failed_decodes += 1;
+        return(-1);
+    } else if(NULL == adpcm_frame) {
+        XLOGD_ERROR("adpcm_frame is null");
         decoder->stats.failed_decodes += 1;
         return(-1);
     } else if(ADPCM_DECODE_MAGIC_NUMBER != decoder->magic_number) {
-        XLOGD_ERROR("%s: decoder object validity test fail", __FUNCTION__);
+        XLOGD_ERROR("decoder object validity test fail");
         return(-1);
-    } else if(false == adpcm_analyze(decoder, inbuf, inlen, command_id_min, command_id_max)) {
-        XLOGD_ERROR("%s: analyzing packet failed, do not decode\n", __FUNCTION__);
+    } else if(false == adpcm_analyze(decoder, inbuf, inlen, adpcm_frame)) {
+        XLOGD_ERROR("analyzing packet failed, do not decode");
         // Decode fails has already been incremented from analyze routine
         return(-1);
     }
 
-    inbuf            += ADPCM_HEADER_LENGTH;
-    inlen            -= ADPCM_HEADER_LENGTH;
+    inbuf            += adpcm_frame->size_header;
+    inlen            -= adpcm_frame->size_header;
 
     // Check to make sure output buffer is long enough
     if(outlen < (inlen * 2)) { // Each byte in inbuf contains 2 ADPCM samples.
-        XLOGD_ERROR("%s: not enough memory in outbuf", __FUNCTION__);
+        XLOGD_ERROR("not enough memory in outbuf");
         decoder->stats.failed_decodes += 1;
         return(-1);
     }
@@ -278,13 +291,13 @@ int32_t adpcm_decode(adpcm_dec_t *decoder, adpcm_t *inbuf, uint32_t inlen, pcm_t
 
 bool adpcm_decode_stats(adpcm_dec_t *decoder, adpcm_decode_stats_t *stats) {
     if(NULL == decoder) {
-        XLOGD_ERROR("%s: decoder is null", __FUNCTION__);
+        XLOGD_ERROR("decoder is null");
         return(false);
     } else if(NULL == stats) {
-        XLOGD_ERROR("%s: stats are null", __FUNCTION__);
+        XLOGD_ERROR("stats are null");
         return(false);
     } else if(ADPCM_DECODE_MAGIC_NUMBER != decoder->magic_number) {
-        XLOGD_ERROR("%s: decoder object validity test fail", __FUNCTION__);
+        XLOGD_ERROR("decoder object validity test fail");
         return(false);
     }
     memcpy(stats, &decoder->stats, sizeof(adpcm_decode_stats_t));
@@ -293,10 +306,10 @@ bool adpcm_decode_stats(adpcm_dec_t *decoder, adpcm_decode_stats_t *stats) {
 
 bool adpcm_decode_reset(adpcm_dec_t *decoder) {
     if(NULL == decoder) {
-        XLOGD_ERROR("%s: decoder is null", __FUNCTION__);
+        XLOGD_ERROR("decoder is null");
         return(false);
     } else if(ADPCM_DECODE_MAGIC_NUMBER != decoder->magic_number) {
-        XLOGD_ERROR("%s: decoder object validity test fail", __FUNCTION__);
+        XLOGD_ERROR("decoder object validity test fail");
         return(false);
     }
 

@@ -201,13 +201,13 @@ void xrsr_xraudio_keyword_callback(xraudio_devices_input_t source, const uuid_t 
       msg.source         = source;
       msg.xraudio_format = format;
    } else if(event == KEYWORD_CALLBACK_EVENT_ERROR || event == KEYWORD_CALLBACK_EVENT_ERROR_FD) {
-      msg.header.type                = XRSR_QUEUE_MSG_TYPE_KEYWORD_DETECT_ERROR;
-      msg.source                     = source;
-      msg.xraudio_format.container   = XRAUDIO_CONTAINER_NONE;
-      msg.xraudio_format.encoding    = XRAUDIO_ENCODING_INVALID;
-      msg.xraudio_format.sample_rate = XRAUDIO_INPUT_DEFAULT_SAMPLE_RATE;
-      msg.xraudio_format.sample_size = XRAUDIO_INPUT_DEFAULT_SAMPLE_SIZE;
-      msg.xraudio_format.channel_qty = XRAUDIO_INPUT_DEFAULT_CHANNEL_QTY;
+      msg.header.type                  = XRSR_QUEUE_MSG_TYPE_KEYWORD_DETECT_ERROR;
+      msg.source                       = source;
+      msg.xraudio_format.container     = XRAUDIO_CONTAINER_NONE;
+      msg.xraudio_format.encoding.type = XRAUDIO_ENCODING_INVALID;
+      msg.xraudio_format.sample_rate   = XRAUDIO_INPUT_DEFAULT_SAMPLE_RATE;
+      msg.xraudio_format.sample_size   = XRAUDIO_INPUT_DEFAULT_SAMPLE_SIZE;
+      msg.xraudio_format.channel_qty   = XRAUDIO_INPUT_DEFAULT_CHANNEL_QTY;
    } else {
       XLOGD_ERROR("unhandled event <%s>", xraudio_resource_event_str(event));
       return;
@@ -322,11 +322,11 @@ void xrsr_xraudio_device_granted(xrsr_xraudio_object_t object) {
    
    // Open the device
    xraudio_input_format_t format;
-   format.container   = XRAUDIO_CONTAINER_NONE;
-   format.encoding    = XRAUDIO_ENCODING_PCM;
-   format.sample_rate = XRAUDIO_INPUT_DEFAULT_SAMPLE_RATE;
-   format.sample_size = XRAUDIO_INPUT_DEFAULT_SAMPLE_SIZE;
-   format.channel_qty = XRAUDIO_INPUT_DEFAULT_CHANNEL_QTY;
+   format.container     = XRAUDIO_CONTAINER_NONE;
+   format.encoding.type = XRAUDIO_ENCODING_PCM;
+   format.sample_rate   = XRAUDIO_INPUT_DEFAULT_SAMPLE_RATE;
+   format.sample_size   = XRAUDIO_INPUT_DEFAULT_SAMPLE_SIZE;
+   format.channel_qty   = XRAUDIO_INPUT_DEFAULT_CHANNEL_QTY;
 
    xraudio_result_t result = XRAUDIO_RESULT_ERROR_INVALID;
 
@@ -598,9 +598,12 @@ bool xrsr_xraudio_stream_begin(xrsr_xraudio_object_t object, const char *stream_
 
    uint64_t frame_byte_qty;
    if(format_decoded) {
-      frame_byte_qty = (format_decoded->sample_rate * format_decoded->sample_size * format_decoded->channel_qty) * ((uint64_t) frame_duration) / (1000000);
-   } else if(XRAUDIO_DEVICE_INPUT_EXTERNAL_GET(source)) {
-      frame_byte_qty = 95;
+      if(format_decoded->encoding.type == XRAUDIO_ENCODING_ADPCM_FRAME) {
+         xraudio_adpcm_frame_t *adpcm_frame = &format_decoded->encoding.value.adpcm_frame;
+         frame_byte_qty = adpcm_frame->size_packet - adpcm_frame->size_header;
+      } else {
+         frame_byte_qty = (format_decoded->sample_rate * format_decoded->sample_size * format_decoded->channel_qty) * ((uint64_t) frame_duration) / (1000000);
+      }
    } else {
       frame_byte_qty = (XRAUDIO_INPUT_DEFAULT_SAMPLE_RATE * XRAUDIO_INPUT_DEFAULT_SAMPLE_SIZE * XRAUDIO_INPUT_DEFAULT_CHANNEL_QTY) * ((uint64_t) frame_duration) / (1000000);
    }
@@ -838,7 +841,7 @@ bool xrsr_xraudio_input_source_fd_set(xrsr_xraudio_object_t object, xrsr_src_t s
 
    xraudio_result_t result = xraudio_source_fd_set(obj->xraudio_obj, xrsr_xrsr_src_to_xraudio(src), fd, xrsr_xrsr_format_to_xraudio(format), callback, user_data);
    if(result != XRAUDIO_RESULT_OK) {
-      XLOGD_ERROR("unable to set fd <%s> format <%s> result <%s>", xraudio_result_str(result), xrsr_audio_format_str(format), xraudio_result_str(result));
+      XLOGD_ERROR("unable to set fd <%s> format <%s> result <%s>", xraudio_result_str(result), xrsr_audio_format_str(format.type), xraudio_result_str(result));
       return(false);
    }
    
@@ -1086,36 +1089,35 @@ bool xrsr_xraudio_keyword_detect_sensitivity_limits_get(xrsr_xraudio_object_t ob
 }
 
 xrsr_audio_format_t xrsr_xraudio_format_to_xrsr(xraudio_input_format_t format) {
-   xrsr_audio_format_t ret = XRSR_AUDIO_FORMAT_NONE;
-   switch(format.encoding) {
+   xrsr_audio_format_t ret = {0};
+   
+   ret.type = XRSR_AUDIO_FORMAT_NONE;
+
+   switch(format.encoding.type) {
       case XRAUDIO_ENCODING_PCM: {
          if(format.sample_size > 2) {
             if(format.channel_qty > 1) {
-               ret = XRSR_AUDIO_FORMAT_PCM_32_BIT_MULTI;
+               ret.type = XRSR_AUDIO_FORMAT_PCM_32_BIT_MULTI;
             } else {
-               ret = XRSR_AUDIO_FORMAT_PCM_32_BIT;
+               ret.type = XRSR_AUDIO_FORMAT_PCM_32_BIT;
             }
          } else {
-            ret = XRSR_AUDIO_FORMAT_PCM;
+            ret.type = XRSR_AUDIO_FORMAT_PCM;
          }
          break;
       }
       case XRAUDIO_ENCODING_PCM_RAW: {
-         ret = XRSR_AUDIO_FORMAT_PCM_RAW;
+         ret.type = XRSR_AUDIO_FORMAT_PCM_RAW;
          break;
       }
       case XRAUDIO_ENCODING_OPUS:
       case XRAUDIO_ENCODING_OPUS_XVP: {
-         ret = XRSR_AUDIO_FORMAT_OPUS;
+         ret.type = XRSR_AUDIO_FORMAT_OPUS;
          break;
       }
       case XRAUDIO_ENCODING_ADPCM:
-      case XRAUDIO_ENCODING_ADPCM_XVP: {
-         ret = XRSR_AUDIO_FORMAT_ADPCM_95;
-         break;
-      }
-      case XRAUDIO_ENCODING_ADPCM_SKY: {
-         ret = XRSR_AUDIO_FORMAT_ADPCM_100;
+      case XRAUDIO_ENCODING_ADPCM_FRAME: {
+         ret.type = XRSR_AUDIO_FORMAT_ADPCM_FRAME;
          break;
       }
       default: {
@@ -1127,18 +1129,27 @@ xrsr_audio_format_t xrsr_xraudio_format_to_xrsr(xraudio_input_format_t format) {
 
 xraudio_input_format_t xrsr_xrsr_format_to_xraudio(xrsr_audio_format_t format) {
    xraudio_input_format_t xraudio_format;
-   xraudio_format.container   = XRAUDIO_CONTAINER_NONE;
-   xraudio_format.encoding    = XRAUDIO_ENCODING_PCM;
-   xraudio_format.sample_rate = 16000;
-   xraudio_format.sample_size = 2;
-   xraudio_format.channel_qty = 1;
+   xraudio_format.container     = XRAUDIO_CONTAINER_NONE;
+   xraudio_format.encoding.type = XRAUDIO_ENCODING_PCM;
+   xraudio_format.sample_rate   = 16000;
+   xraudio_format.sample_size   = 2;
+   xraudio_format.channel_qty   = 1;
 
-   switch(format) {
+   switch(format.type) {
+      case XRSR_AUDIO_FORMAT_ADPCM_FRAME:      { xraudio_format.encoding.type                                    = XRAUDIO_ENCODING_ADPCM_FRAME; 
+                                                 xraudio_format.encoding.value.adpcm_frame.size_packet                 = format.value.adpcm_frame.size_packet;
+                                                 xraudio_format.encoding.value.adpcm_frame.size_header                 = format.value.adpcm_frame.size_header;
+                                                 xraudio_format.encoding.value.adpcm_frame.offset_step_size_index      = format.value.adpcm_frame.offset_step_size_index;
+                                                 xraudio_format.encoding.value.adpcm_frame.offset_predicted_sample_lsb = format.value.adpcm_frame.offset_predicted_sample_lsb;
+                                                 xraudio_format.encoding.value.adpcm_frame.offset_predicted_sample_msb = format.value.adpcm_frame.offset_predicted_sample_msb;
+                                                 xraudio_format.encoding.value.adpcm_frame.offset_sequence_value       = format.value.adpcm_frame.offset_sequence_value;
+                                                 xraudio_format.encoding.value.adpcm_frame.sequence_value_min          = format.value.adpcm_frame.sequence_value_min;
+                                                 xraudio_format.encoding.value.adpcm_frame.sequence_value_max          = format.value.adpcm_frame.sequence_value_max;
+                                                 break;
+                                               }
       case XRSR_AUDIO_FORMAT_PCM_32_BIT:       { xraudio_format.sample_size = 4; break; }
       case XRSR_AUDIO_FORMAT_PCM_32_BIT_MULTI: { xraudio_format.sample_size = 4; break; }
-      case XRSR_AUDIO_FORMAT_ADPCM_95:         { xraudio_format.encoding = XRAUDIO_ENCODING_ADPCM_XVP; break; }
-      case XRSR_AUDIO_FORMAT_ADPCM_100:        { xraudio_format.encoding = XRAUDIO_ENCODING_ADPCM_SKY; break; }
-      case XRSR_AUDIO_FORMAT_OPUS:             { xraudio_format.encoding = XRAUDIO_ENCODING_OPUS; break; }
+      case XRSR_AUDIO_FORMAT_OPUS:             { xraudio_format.encoding.type = XRAUDIO_ENCODING_OPUS; break; }
       default:                                 { break; }
 
    }

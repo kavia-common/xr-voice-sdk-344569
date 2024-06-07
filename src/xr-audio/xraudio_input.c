@@ -207,11 +207,11 @@ xraudio_input_object_t xraudio_input_object_create(xraudio_hal_obj_t hal_obj, ui
       session->audio_buf_sample_qty     = 0;
       session->fifo_sound_intensity     = -1;
 
-      session->format_out                = (xraudio_input_format_t) { .container   = XRAUDIO_CONTAINER_INVALID,
-                                                                      .encoding    = XRAUDIO_ENCODING_INVALID,
-                                                                      .sample_rate = XRAUDIO_INPUT_DEFAULT_SAMPLE_RATE,
-                                                                      .sample_size = XRAUDIO_INPUT_DEFAULT_SAMPLE_SIZE,
-                                                                      .channel_qty = XRAUDIO_INPUT_DEFAULT_CHANNEL_QTY };
+      session->format_out                = (xraudio_input_format_t) { .container     = XRAUDIO_CONTAINER_INVALID,
+                                                                      .encoding.type = XRAUDIO_ENCODING_INVALID,
+                                                                      .sample_rate   = XRAUDIO_INPUT_DEFAULT_SAMPLE_RATE,
+                                                                      .sample_size   = XRAUDIO_INPUT_DEFAULT_SAMPLE_SIZE,
+                                                                      .channel_qty   = XRAUDIO_INPUT_DEFAULT_CHANNEL_QTY };
 
       memset(session->stream_identifer, 0, sizeof(session->stream_identifer));
    }
@@ -220,11 +220,11 @@ xraudio_input_object_t xraudio_input_object_create(xraudio_hal_obj_t hal_obj, ui
    obj->capabilities             = XRAUDIO_CAPS_INPUT_NONE;
    obj->pcm_bit_qty              = 16;
    obj->fd                       = -1;
-   obj->format_in                = (xraudio_input_format_t) { .container   = XRAUDIO_CONTAINER_INVALID,
-                                                              .encoding    = XRAUDIO_ENCODING_INVALID,
-                                                              .sample_rate = XRAUDIO_INPUT_DEFAULT_SAMPLE_RATE,
-                                                              .sample_size = XRAUDIO_INPUT_DEFAULT_SAMPLE_SIZE,
-                                                              .channel_qty = XRAUDIO_INPUT_DEFAULT_CHANNEL_QTY };
+   obj->format_in                = (xraudio_input_format_t) { .container     = XRAUDIO_CONTAINER_INVALID,
+                                                              .encoding.type = XRAUDIO_ENCODING_INVALID,
+                                                              .sample_rate   = XRAUDIO_INPUT_DEFAULT_SAMPLE_RATE,
+                                                              .sample_size   = XRAUDIO_INPUT_DEFAULT_SAMPLE_SIZE,
+                                                              .channel_qty   = XRAUDIO_INPUT_DEFAULT_CHANNEL_QTY };
    obj->hal_input_obj            = NULL;
    obj->statistics               = (xraudio_input_statistics_t) { .frames_lost = 0 };
    #ifdef XRAUDIO_KWD_ENABLED
@@ -559,8 +559,8 @@ xraudio_result_t xraudio_input_record_to_file(xraudio_input_object_t object, xra
    xraudio_input_sound_focus_set(obj, XRAUDIO_SDF_MODE_STRONGEST_SECTOR);
    #endif
 
-   session->format_out.container = container;
-   session->format_out.encoding  = XRAUDIO_ENCODING_PCM;
+   session->format_out.container     = container;
+   session->format_out.encoding.type = XRAUDIO_ENCODING_PCM;
 
    session->from[0]   = from;
    session->offset[0] = offset;
@@ -625,8 +625,8 @@ xraudio_result_t xraudio_input_record_to_memory(xraudio_input_object_t object, x
 
    xraudio_input_sound_intensity_fifo_open(obj);
 
-   session->format_out.container = XRAUDIO_CONTAINER_NONE;
-   session->format_out.encoding  = XRAUDIO_ENCODING_PCM;
+   session->format_out.container     = XRAUDIO_CONTAINER_NONE;
+   session->format_out.encoding.type = XRAUDIO_ENCODING_PCM;
 
    session->from[0]   = from;
    session->offset[0] = offset;
@@ -766,8 +766,8 @@ xraudio_result_t xraudio_input_stream_to_fifo(xraudio_input_object_t object, xra
 
    xraudio_input_sound_intensity_fifo_open(obj);
 
-   session->format_out.container = XRAUDIO_CONTAINER_NONE;
-   session->format_out.encoding  = XRAUDIO_ENCODING_PCM;
+   session->format_out.container     = XRAUDIO_CONTAINER_NONE;
+   session->format_out.encoding.type = XRAUDIO_ENCODING_PCM;
 
    session->from[0]   = from;
    session->offset[0] = offset;
@@ -877,9 +877,9 @@ xraudio_result_t xraudio_input_stream_to_pipe(xraudio_input_object_t object, xra
 
    xraudio_input_sound_intensity_fifo_open(obj);
 
-   session->format_out.container   = XRAUDIO_CONTAINER_NONE;
-   session->format_out.encoding    = XRAUDIO_ENCODING_PCM;
-   session->format_out.sample_size = (format_decoded != NULL) ? format_decoded->sample_size : XRAUDIO_INPUT_DEFAULT_SAMPLE_SIZE;
+   session->format_out.container     = XRAUDIO_CONTAINER_NONE;
+   session->format_out.encoding.type = XRAUDIO_ENCODING_PCM;
+   session->format_out.sample_size   = (format_decoded != NULL) ? format_decoded->sample_size : XRAUDIO_INPUT_DEFAULT_SAMPLE_SIZE;
 
    if(source == XRAUDIO_DEVICE_INPUT_TRI) {
       session->format_out.channel_qty = 3;
@@ -972,8 +972,8 @@ xraudio_result_t xraudio_input_stream_to_user(xraudio_input_object_t object, xra
 
    xraudio_input_sound_intensity_fifo_open(obj);
 
-   session->format_out.container = XRAUDIO_CONTAINER_NONE;
-   session->format_out.encoding  = XRAUDIO_ENCODING_PCM;
+   session->format_out.container     = XRAUDIO_CONTAINER_NONE;
+   session->format_out.encoding.type = XRAUDIO_ENCODING_PCM;
 
    session->from[0]   = from;
    session->offset[0] = offset;
@@ -1619,7 +1619,7 @@ xraudio_result_t xraudio_input_dispatch_record(xraudio_input_obj_t *obj, xraudio
    msg.stream_time_minimum     = session->stream_time_minimum;
    msg.stream_keyword_begin    = session->stream_keyword_begin;
    msg.stream_keyword_duration = session->stream_keyword_duration;
-   msg.format_decoded          = (format_decoded != NULL) ? *format_decoded : (xraudio_input_format_t){ .container = XRAUDIO_CONTAINER_INVALID, .encoding = XRAUDIO_ENCODING_INVALID, .sample_rate = 0, .sample_size = 0, .channel_qty = 0 };
+   msg.format_decoded          = (format_decoded != NULL) ? *format_decoded : (xraudio_input_format_t){ .container = XRAUDIO_CONTAINER_INVALID, .encoding.type = XRAUDIO_ENCODING_INVALID, .sample_rate = 0, .sample_size = 0, .channel_qty = 0 };
    snprintf(msg.identifier, sizeof(msg.identifier), "%s", session->stream_identifer);
    msg.subsequent              = subsequent;
 

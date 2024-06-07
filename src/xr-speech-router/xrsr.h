@@ -168,12 +168,10 @@ typedef enum {
    XRSR_AUDIO_FORMAT_PCM_32_BIT       = 1 << 1, ///< 32-bit PCM format
    XRSR_AUDIO_FORMAT_PCM_32_BIT_MULTI = 1 << 2, ///< 32-bit PCM format (multi-channel)
    XRSR_AUDIO_FORMAT_PCM_RAW          = 1 << 3, ///< Raw 32-bit PCM format (unprocessed)
-   XRSR_AUDIO_FORMAT_ADPCM_95         = 1 << 4, ///< ADPCM format (95 byte packet size)
-   XRSR_AUDIO_FORMAT_ADPCM_100        = 1 << 5, ///< ADPCM format (100 byte packet size)
+   XRSR_AUDIO_FORMAT_ADPCM_FRAME      = 1 << 4, ///< ADPCM format with framing
    XRSR_AUDIO_FORMAT_OPUS             = 1 << 6, ///< OPUS format
    XRSR_AUDIO_FORMAT_MAX              = 1 << 7  ///< The end of the audio format values (this must be the highest bit)
-} xrsr_audio_format_t;
-
+} xrsr_audio_format_type_t;
 
 /// @brief XRSR stream from types
 /// @details The stream from enumeration indicates the point from which to begin streaming.
@@ -261,6 +259,24 @@ typedef struct {
    xrsr_cert_x509_t x509;
    } cert;
 } xrsr_cert_t;
+
+typedef struct {
+   uint8_t size_packet;
+   uint8_t size_header;
+   uint8_t offset_step_size_index;
+   uint8_t offset_predicted_sample_lsb;
+   uint8_t offset_predicted_sample_msb;
+   uint8_t offset_sequence_value;
+   uint8_t sequence_value_min;
+   uint8_t sequence_value_max;
+} xrsr_adpcm_frame_t;
+
+typedef struct {
+   xrsr_audio_format_type_t type;
+   union {
+      xrsr_adpcm_frame_t adpcm_frame;
+   } value;
+} xrsr_audio_format_t;
 
 typedef struct {
    const char *text; ///< transcription input for a text-only session (no audio data streamed)

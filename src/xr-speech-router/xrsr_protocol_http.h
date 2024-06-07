@@ -41,6 +41,7 @@ typedef struct {
    int                          audio_pipe_fd_read;
    xrsr_src_t                   audio_src;
    uint32_t                     dst_index;
+   xrsr_session_request_t       input_format;
    xraudio_input_format_t       xraudio_format;
    bool                         low_latency;
    bool                         low_cpu_util;

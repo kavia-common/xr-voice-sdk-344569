@@ -332,9 +332,9 @@ void xrsv_http_handler_session_begin(xrsv_http_object_t object, const uuid_t uui
 
    const char *codec = "ADPCM";
 
-   if(config_out->format == XRSR_AUDIO_FORMAT_PCM) {
+   if(config_out->format.type == XRSR_AUDIO_FORMAT_PCM) {
       codec = "PCM_16_16K";
-   } else if(config_out->format == XRSR_AUDIO_FORMAT_OPUS) {
+   } else if(config_out->format.type == XRSR_AUDIO_FORMAT_OPUS) {
       codec = "OPUS";
    }
 

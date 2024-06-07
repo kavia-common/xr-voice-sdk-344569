@@ -33,12 +33,7 @@
 /** @defgroup defines
  * @{
  */
-#define ADPCM_INDEX_COMMAND_ID           (0)       ///< Index of the command id in ADPCM packet as defined in XVP Spec.
-#define ADPCM_INDEX_STEP_SIZE_INDEX      (1)       ///< Index of the step size index in ADPCM packet as defined in XVP Spec.
-#define ADPCM_INDEX_PREDICTED_SAMPLE_LSB (2)       ///< Index of the LSB Predicted sample in ADPCM packet as defined in XVP Spec.
-#define ADPCM_INDEX_PREDICTED_SAMPLE_MSB (3)       ///< Index of the MSB Predicted sample in ADPCM packet as defined in XVP Spec.
-#define ADPCM_HEADER_LENGTH              (4)       ///< Length of header in ADPCM packet as defined in XVP Spec.
-#define ADPCM_PACKET_LENGTH_MAX          (100)     ///< Max Length of ADPCM command frame supported.
+#define ADPCM_PACKET_LENGTH_MAX          (140)     ///< Max Length of ADPCM command frame supported.
 
 #define ADPCM_ODD_SAMPLE_GET(x)          (x & 0xF) ///< Function for getting odd adpcm samples (first, third, fifth...)
 #define ADPCM_EVEN_SAMPLE_GET(x)         (x >> 4)  ///< Function for getting even adpcm samples (second, fourth, sixth...)
@@ -69,11 +64,11 @@
  * This structure will keep all the internal state and stats for a decoder.
  */
 struct adpcm_dec_t {
-    uint8_t              magic_number;        ///< Magic number to determine if object is value
-    uint8_t              expected_command_id; ///< The next expected command id.
-    int8_t               step_size_index;     ///< Step size index for ADPCM decoding.
-    int16_t              predicted_sample;    ///< Predicted sample for ADPCM decoding.
-    adpcm_decode_stats_t stats;               ///< Stats for the current decoding session.
+    uint8_t              magic_number;            ///< Magic number to determine if object is value
+    uint8_t              expected_sequence_value; ///< The next expected command id.
+    int8_t               step_size_index;         ///< Step size index for ADPCM decoding.
+    int16_t              predicted_sample;        ///< Predicted sample for ADPCM decoding.
+    adpcm_decode_stats_t stats;                   ///< Stats for the current decoding session.
 };
 /**
  * @}

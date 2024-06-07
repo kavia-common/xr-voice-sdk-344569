@@ -193,6 +193,7 @@ typedef struct {
    xrsr_src_t                        src;
    bool                              retry;
    bool                              user_initiated;
+   xrsr_session_request_t            input_format;
    xraudio_input_format_t            xraudio_format;
    bool                              low_latency;
    bool                              low_cpu_util;
@@ -317,7 +318,7 @@ void xrsr_message_queue_close(int *msgq);
 int  xrsr_queue_msg_push(int msgq, const char *msg, size_t msg_len);
 int  xrsr_msgq_fd_get(void);
 xrsr_result_t xrsr_conn_send(void *param, const uint8_t *buffer, uint32_t length);
-bool xrsr_speech_stream_begin(const uuid_t uuid, xrsr_src_t src, uint32_t dst_index, xraudio_input_format_t native_format, bool user_initiated, bool low_latency, bool low_cpu_util, bool create_stream, bool subsequent, const char *audio_file_in, int *pipe_fd_read);
+bool xrsr_speech_stream_begin(const uuid_t uuid, xrsr_src_t src, uint32_t dst_index, xrsr_session_request_t input_format, xraudio_input_format_t output_format, bool user_initiated, bool low_latency, bool low_cpu_util, bool create_stream, bool subsequent, const char *audio_file_in, int *pipe_fd_read);
 bool xrsr_speech_stream_kwd(const uuid_t uuid, xrsr_src_t src, uint32_t dst_index);
 bool xrsr_speech_stream_end(const uuid_t uuid, xrsr_src_t src, uint32_t dst_index, xrsr_stream_end_reason_t reason, bool detect_resume, xrsr_audio_stats_t *audio_stats);
 

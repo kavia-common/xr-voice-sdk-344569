@@ -2781,10 +2781,10 @@ int32_t xraudio_container_header_parse_wave(int fd, const uint8_t *header, uint3
             XLOGD_ERROR("Unsupported wave params - format <%d> channel qty <%u> bits per sample <%u>", audio_format, num_channels, bits_per_sample);
             return(-1);
          } else {
-            format->channel_qty = num_channels;
-            format->sample_rate = sample_rate;
-            format->sample_size = bits_per_sample / 8;
-            format->encoding    = XRAUDIO_ENCODING_PCM;
+            format->channel_qty   = num_channels;
+            format->sample_rate   = sample_rate;
+            format->sample_size   = bits_per_sample / 8;
+            format->encoding.type = XRAUDIO_ENCODING_PCM;
          }
 
       } else if((strncmp((const char *)subchunk_start, "INFO", 4) == 0)) { // Handle optional INFO chunk
@@ -2820,7 +2820,7 @@ int32_t xraudio_container_header_parse_wave(int fd, const uint8_t *header, uint3
       return(-1);
    }
 
-   XLOGD_INFO("encoding <%s> sample rate %u Hz size %u-bit %s", xraudio_encoding_str(format->encoding), format->sample_rate, format->sample_size * 8, xraudio_channel_qty_str(format->channel_qty));
+   XLOGD_INFO("encoding <%s> sample rate %u Hz size %u-bit %s", xraudio_encoding_str(format->encoding.type), format->sample_rate, format->sample_size * 8, xraudio_channel_qty_str(format->channel_qty));
    return(data_offset);
 }
 

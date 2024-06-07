@@ -36,8 +36,6 @@
  * @{
  */
 
-#define ADPCM_XVP_COMMAND_ID_MIN         (0x20)    ///< Minimum bound of command id as defined by XVP Spec.
-#define ADPCM_XVP_COMMAND_ID_MAX         (0x3F)    ///< Maximum bound of command id as defined by XVP Spec.
 /**
  * @}
  */
@@ -49,6 +47,8 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include <string.h>
+#include <xraudio_common.h>
+
 /**
  * @}
  */
@@ -75,8 +75,8 @@ typedef struct adpcm_dec_t adpcm_dec_t; ///> ADPCM decoder that will be passed i
 typedef struct {
     uint32_t samples_decoded;            ///< The number of samples decoded.
     uint32_t failed_decodes;             ///< The number of decoding fails.
-    uint32_t commands_processed;         ///< The number of XVP command frames processed.
-    uint32_t commands_lost;              ///< The number of XVP command frames lost.
+    uint32_t frames_processed;           ///< The number of frames processed.
+    uint32_t frames_lost;                ///< The number of frames lost.
     uint32_t step_size_mismatch;         ///< The number of step size mismatches that occurred.
     uint32_t predicted_sample_mismatch;  ///< The number of predicted sample mismatches that occurred.
 } adpcm_decode_stats_t;
@@ -109,52 +109,46 @@ extern "C"
 adpcm_dec_t *adpcm_decode_create();
 
 /**
- * @brief Deframe XVP ADPCM packet.
+ * @brief Deframe ADPCM packet.
  *
- * This function removes the framing from an XVP RF4CE data ADPCM command as defined in the XVP Profile Spec.
- * @see https://comcastcorp-my.sharepoint.com/:b:/r/personal/msalla200_cable_comcast_com/Documents/Shared/Remotes%20(Sal)/RF4CE-XVP/Comcast-SP-RF4CE-XV-Profile-D08-160909.pdf?csf=1&e=zrApDS
+ * This function removes the framing from an ADPCM framed packet as defined by the adpcm_frame structure.
  *
  * @param decoder An adpcm decoder
  * @param inbuf A pointer to the data from the XVP data adpcm command data.
  * @param inlen The length of the inbuf data.
- * @param command_id_min in XVP spec it should be 0x20
- * @param command_id_max in XVP spec it should be 0x3F
+ * @param adpcm_frame The adpcm framing details.
  * @return Number of bytes in the payload on success, -1 on failure.
  */
-int32_t adpcm_deframe(adpcm_dec_t *decoder, uint8_t *inbuf, uint32_t inlen, uint8_t command_id_min, uint8_t command_id_max);
+int32_t adpcm_deframe(adpcm_dec_t *decoder, uint8_t *inbuf, uint32_t inlen, xraudio_adpcm_frame_t *adpcm_frame);
 
 /**
- * @brief Analyze XVP ADPCM packet.
+ * @brief Analyze ADPCM packet.
  * 
- * This function analyzes the XVP adpcm packet checking for packet loss, header mismatches, and decoder failures.
- * @see https://comcastcorp-my.sharepoint.com/:b:/r/personal/msalla200_cable_comcast_com/Documents/Shared/Remotes%20(Sal)/RF4CE-XVP/Comcast-SP-RF4CE-XV-Profile-D08-160909.pdf?csf=1&e=zrApDS
+ * This function analyzes the adpcm packet checking for packet loss, header mismatches, and decoder failures.
  * 
  * @param decoder An adpcm decoder
  * @param inbuf A pointer to the data fromn the XVP data adpcm command data.
  * @param inlen The length of the inbuf data.
- * @param command_id_min in XVP spec it should be 0x20
- * @param command_id_max in XVP spec it should be 0x3F
+ * @param adpcm_frame The adpcm framing details.
  * @return Whether we should actually decode the data or not
  */
-bool adpcm_analyze(adpcm_dec_t *decoder, uint8_t *inbuf, uint32_t inlen, uint8_t command_id_min, uint8_t command_id_max);
+bool adpcm_analyze(adpcm_dec_t *decoder, uint8_t *inbuf, uint32_t inlen, xraudio_adpcm_frame_t *adpcm_frame);
 
 /**
- * @brief Decode XVP ADPCM packet.
+ * @brief Decode ADPCM packet.
  * 
- * This function decodes an XVP RF4CE data ADPCM command as defined in the XVP Profile Spec.
- * @see https://comcastcorp-my.sharepoint.com/:b:/r/personal/msalla200_cable_comcast_com/Documents/Shared/Remotes%20(Sal)/RF4CE-XVP/Comcast-SP-RF4CE-XV-Profile-D08-160909.pdf?csf=1&e=zrApDS
+ * This function decodes an ADPCM frame.
  * 
  * @param decoder An adpcm decoder
  * @param inbuf A pointer to the data from the XVP data adpcm command data.
  * @param inlen The length of the inbuf data.
  * @param outbuf The pcm buffer where the result will be stored.
  * @param outlen The length of the of pcm buffer.
- * @param command_id_min in XVP spec it should be 0x20
- * @param command_id_max in XVP spec it should be 0x3F
+ * @param adpcm_frame The adpcm framing details.
  * @param is_big_endian in XVP spec it should be true, meaning each byte stores samples like { 2nd sample, 1st sample }, {4th sample, 3rd sample} etc
  * @return Number of samples decoded on success, -1 on failure.
  */
-int32_t adpcm_decode(adpcm_dec_t *decoder, adpcm_t *inbuf, uint32_t inlen, pcm_t *outbuf, uint32_t outlen, uint8_t command_id_min, uint8_t command_id_max, bool is_big_endian);
+int32_t adpcm_decode(adpcm_dec_t *decoder, adpcm_t *inbuf, uint32_t inlen, pcm_t *outbuf, uint32_t outlen, xraudio_adpcm_frame_t *adpcm_frame, bool is_big_endian);
 
 /**
  * @brief Get decode stats.

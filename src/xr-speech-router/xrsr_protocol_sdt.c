@@ -41,6 +41,7 @@ void xrsr_protocol_handler_sdt(xrsr_src_t src, bool retry, bool user_initiated, 
    msg.src             = src;
    msg.retry           = retry;
    msg.user_initiated  = user_initiated;
+   msg.input_format    = input_format;
    msg.xraudio_format  = xraudio_format;
    msg.low_latency     = low_latency;
    msg.low_cpu_util    = low_cpu_util;
@@ -257,7 +258,7 @@ bool xrsr_sdt_audio_stream(xrsr_state_sdt_t *sdt, xrsr_src_t src, const char *au
    bool create_stream = false;
    bool subsequent    = false;
 
-   if(!xrsr_speech_stream_begin(sdt->uuid, sdt->audio_src, sdt->dst_index, sdt->xraudio_format, sdt->user_initiated, sdt->low_latency, sdt->low_cpu_util, create_stream, subsequent, audio_file_in, &pipe_fd_read)) {
+   if(!xrsr_speech_stream_begin(sdt->uuid, sdt->audio_src, sdt->dst_index, sdt->input_format, sdt->xraudio_format, sdt->user_initiated, sdt->low_latency, sdt->low_cpu_util, create_stream, subsequent, audio_file_in, &pipe_fd_read)) {
       XLOGD_ERROR("xrsr_speech_stream_begin failed");
       // perform clean up of the session
       xrsr_sdt_speech_session_end(sdt, XRSR_SESSION_END_REASON_ERROR_AUDIO_BEGIN);
