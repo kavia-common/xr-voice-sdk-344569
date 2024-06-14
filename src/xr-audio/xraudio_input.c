@@ -676,6 +676,37 @@ xraudio_result_t xraudio_input_stream_keyword_info(xraudio_object_t object, xrau
    return(XRAUDIO_RESULT_OK);
 }
 
+xraudio_result_t xraudio_input_stream_keyword_info_get(xraudio_object_t object, xraudio_devices_input_t source, xraudio_keyword_detector_result_t *keyword_detector_result) {
+   xraudio_input_obj_t *obj = (xraudio_input_obj_t *)object;
+   if(!xraudio_input_object_is_valid(obj)) {
+      XLOGD_ERROR("Invalid object.");
+      return(XRAUDIO_RESULT_ERROR_OBJECT);
+   }
+
+   #ifdef XRAUDIO_KWD_ENABLED
+   xraudio_hal_stream_params_t stream_params;
+   if(!xraudio_hal_input_stream_params_get(object, &stream_params)) {
+      XLOGD_ERROR("Failed to read HAL keyword parameters");
+      return(XRAUDIO_RESULT_ERROR_INPUT);
+   }
+
+   if(!stream_params.valid) {
+      XLOGD_ERROR("HAL reports invalid stream params");
+      return(XRAUDIO_RESULT_ERROR_INPUT);
+   }
+
+   keyword_detector_result->endpoints.begin        = stream_params.kwd_begin;
+   keyword_detector_result->endpoints.end          = stream_params.kwd_end;
+   keyword_detector_result->endpoints.pre          = stream_params.kwd_pre;
+   keyword_detector_result->dsp_name               = stream_params.dsp_name;
+   keyword_detector_result->sensitivity            = stream_params.sensitivity;
+   keyword_detector_result->detector_name          = stream_params.keyword_detector;
+   keyword_detector_result->channels->dynamic_gain = stream_params.dsp_kwd_gain;
+   #endif
+
+   return(XRAUDIO_RESULT_OK);
+}
+
 xraudio_result_t xraudio_input_stream_to_fifo(xraudio_input_object_t object, xraudio_devices_input_t source, const char *fifo_name, xraudio_input_record_from_t from, int32_t offset, xraudio_input_record_until_t until, xraudio_input_format_t *format_decoded, audio_in_callback_t callback, void *param) {
    xraudio_input_obj_t *obj = (xraudio_input_obj_t *)object;
    if(!xraudio_input_object_is_valid(obj)) {

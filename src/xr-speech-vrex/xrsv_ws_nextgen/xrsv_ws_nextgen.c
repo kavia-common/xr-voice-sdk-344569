@@ -618,6 +618,7 @@ void xrsv_ws_nextgen_handler_ws_session_begin(void *data, const uuid_t uuid, xrs
    char uuid_str[37] = {'\0'};
    int rc = 0;
    xrsv_ws_nextgen_stream_params_t stream_params;
+
    if(detector_result != NULL) {
       stream_params.keyword_sample_begin               = detector_result->offset_kwd_begin - detector_result->offset_buf_begin;
       stream_params.keyword_sample_end                 = detector_result->offset_kwd_end   - detector_result->offset_buf_begin;

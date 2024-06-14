@@ -779,6 +779,7 @@ void xrsr_xraudio_stream_event(xraudio_devices_input_t source, audio_in_callback
 
 bool xrsr_xraudio_session_request(xrsr_xraudio_object_t object, xrsr_src_t src, xraudio_input_format_t xraudio_format, xrsr_session_request_t input_format, const uuid_t *uuid, bool low_latency, bool low_cpu_util) {
    xrsr_xraudio_obj_t *obj = (xrsr_xraudio_obj_t *)object;
+   xraudio_keyword_detector_result_t *detector_result = NULL;
 
    if(!xrsr_xraudio_object_is_valid(obj)) {
       XLOGD_ERROR("invalid xrsr xraudio object");
@@ -806,7 +807,19 @@ bool xrsr_xraudio_session_request(xrsr_xraudio_object_t object, xrsr_src_t src, 
       }
    }
 
-   xrsr_session_begin(src, true, xraudio_format, NULL, input_format, uuid, low_latency, low_cpu_util);
+   if(input_format.type == XRSR_SESSION_REQUEST_TYPE_AUDIO_MIC) {
+      if(input_format.value.audio_mic.stream_params_required == true) {
+         xraudio_keyword_detector_result_t keyword_result_hal = {0};
+         xraudio_result_t result = xraudio_stream_keyword_info_get(obj->xraudio_obj, src, &keyword_result_hal);
+         if(result != XRAUDIO_RESULT_OK) {
+            XLOGD_WARN("unable to get stream keyword info <%s>. Will continue as PTT session.", xraudio_result_str(result));
+         } else {
+            detector_result = &keyword_result_hal;
+         }
+      }
+   }
+
+   xrsr_session_begin(src, detector_result == NULL, xraudio_format, detector_result, input_format, uuid, low_latency, low_cpu_util);
 
    return(true);
 }

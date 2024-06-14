@@ -284,6 +284,10 @@ typedef struct {
    void *                    user_data;    ///< User data to be passed to callback handler (optional)
 } xrsr_request_audio_fd_t;
 
+typedef struct {
+   bool stream_params_required; ///< requestor needs missing keyword information
+} xrsr_request_audio_mic_t;
+
 /// @brief XRSR session request structure
 /// @details The session request data structure provides detailed information to be used in specifying input for a voice session.
 typedef struct {
@@ -292,6 +296,7 @@ typedef struct {
    xrsr_request_text_t       text;
    xrsr_request_audio_file_t audio_file;
    xrsr_request_audio_fd_t   audio_fd;
+   xrsr_request_audio_mic_t  audio_mic;
    } value;
 } xrsr_session_request_t;
 

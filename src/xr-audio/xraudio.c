@@ -1668,6 +1668,31 @@ xraudio_result_t xraudio_stream_keyword_info(xraudio_object_t object, xraudio_de
    return(result);
 }
 
+xraudio_result_t xraudio_stream_keyword_info_get(xraudio_object_t object, xraudio_devices_input_t source, xraudio_keyword_detector_result_t *keyword_result) {
+   xraudio_obj_t *  obj    = (xraudio_obj_t *)object;
+   xraudio_result_t result = XRAUDIO_RESULT_ERROR_INVALID;
+   if(!xraudio_object_is_valid(obj)) {
+      XLOGD_ERROR("Invalid object.");
+      return(XRAUDIO_RESULT_ERROR_OBJECT);
+   }
+
+   XRAUDIO_API_MUTEX_LOCK();
+   if(!obj->opened) {
+      XLOGD_ERROR("xraudio is not open!");
+      result = XRAUDIO_RESULT_ERROR_OPEN;
+   } else if(obj->devices_input == XRAUDIO_DEVICE_INPUT_NONE) {
+      XLOGD_ERROR("input not opened!");
+      result = XRAUDIO_RESULT_ERROR_INPUT;
+   } else if(obj->obj_input == NULL) {
+      XLOGD_ERROR("input object is NULL!");
+      result = XRAUDIO_RESULT_ERROR_OPEN;
+   } else {
+      result = xraudio_input_stream_keyword_info_get(obj->obj_input, source, keyword_result);
+   }
+   XRAUDIO_API_MUTEX_UNLOCK();
+   return(result);
+}
+
 xraudio_result_t xraudio_stream_sound_intensity_transfer(xraudio_object_t object, const char *fifo_name) {
    xraudio_obj_t *  obj    = (xraudio_obj_t *)object;
    xraudio_result_t result = XRAUDIO_RESULT_ERROR_INVALID;
@@ -2798,3 +2823,4 @@ int32_t xraudio_container_header_parse_wave(int fd, const uint8_t *header, uint3
    XLOGD_INFO("encoding <%s> sample rate %u Hz size %u-bit %s", xraudio_encoding_str(format->encoding), format->sample_rate, format->sample_size * 8, xraudio_channel_qty_str(format->channel_qty));
    return(data_offset);
 }
+
