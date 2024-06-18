@@ -51,6 +51,20 @@
 
 /// @}
 
+/// @addtogroup XRSV_WS_NEXTGEN_ENUMS
+/// @{
+/// @brief Enumerations for groups of values
+/// @details The VREX speech request handler provides enumerations for some parameters which may change in the future.  User applications should use
+/// these names to allow the application code to function correctly if the values change.
+
+typedef enum {
+   XRSV_WS_NEXTGEN_DEVICE_TYPE_STB     = 0,
+   XRSV_WS_NEXTGEN_DEVICE_TYPE_TV      = 1,
+   XRSV_WS_NEXTGEN_DEVICE_TYPE_INVALID = 2
+} xrsv_ws_nextgen_device_type_t;
+
+/// @}
+
 /// @addtogroup XRSV_WS_NEXTGEN_STRUCTS
 /// @{
 /// @brief Structures
@@ -322,6 +336,12 @@ bool xrsv_ws_nextgen_update_device_id(xrsv_ws_nextgen_object_t object, const cha
 /// @param[in] account_id User's account identifier stored as a NULL-terminated string
 /// @return The function returns true for success, otherwise false.
 bool xrsv_ws_nextgen_update_account_id(xrsv_ws_nextgen_object_t object, const char *account_id);
+
+/// @brief Update the vrex speech request handler's device type
+/// @details Function used to update the device type identifier.
+/// @param[in] device_type Device's identifier stored as a NULL-terminated string
+/// @return The function returns true for success, otherwise false.
+bool xrsv_ws_nextgen_update_device_type(xrsv_ws_nextgen_object_t object, xrsv_ws_nextgen_device_type_t device_type);
 
 /// @brief Update the vrex speech request handler's partner id
 /// @details Function used to update the partner identifier.

@@ -37,9 +37,8 @@
 #define XRSV_WS_NEXTGEN_JSON_KEY_ELEMENT_ID                             "id"
 #define XRSV_WS_NEXTGEN_JSON_KEY_ELEMENT_ID_PARTNER                     "partner"
 #define XRSV_WS_NEXTGEN_JSON_KEY_ELEMENT_ID_TYPE                        "type"
-#ifndef XRSV_WS_NEXTGEN_JSON_KEY_ELEMENT_ID_TYPE_VALUE
-#define XRSV_WS_NEXTGEN_JSON_KEY_ELEMENT_ID_TYPE_VALUE                  "stb"
-#endif
+#define XRSV_WS_NEXTGEN_JSON_KEY_ELEMENT_ID_TYPE_VALUE_STB              "stb"
+#define XRSV_WS_NEXTGEN_JSON_KEY_ELEMENT_ID_TYPE_VALUE_TV               "smartTv"
 #define XRSV_WS_NEXTGEN_JSON_KEY_ELEMENT_ID_VALUES                      "values"
 #define XRSV_WS_NEXTGEN_JSON_KEY_ELEMENT_ID_VALUE                       "value"
 #define XRSV_WS_NEXTGEN_JSON_KEY_ELEMENT_ID_VALUE_DEVICE_ID             "xboDeviceId"
@@ -241,7 +240,7 @@ xrsv_ws_nextgen_object_t xrsv_ws_nextgen_create(const xrsv_ws_nextgen_params_t *
    // ID Object
    // TODO: TYPE (stb, skyq, etc)
    json_t *obj_id_values = json_array();
-   rc |= json_object_set_new_nocheck(obj->obj_init_stb_id, XRSV_WS_NEXTGEN_JSON_KEY_ELEMENT_ID_TYPE, json_string(XRSV_WS_NEXTGEN_JSON_KEY_ELEMENT_ID_TYPE_VALUE));
+   rc |= json_object_set_new_nocheck(obj->obj_init_stb_id, XRSV_WS_NEXTGEN_JSON_KEY_ELEMENT_ID_TYPE, json_string(XRSV_WS_NEXTGEN_JSON_KEY_ELEMENT_ID_TYPE_VALUE_STB));
    rc |= json_object_set_new_nocheck(obj->obj_init_stb_id, XRSV_WS_NEXTGEN_JSON_KEY_ELEMENT_ID_VALUES, obj_id_values);
    if(params->partner_id) {
       rc |= json_object_set_new_nocheck(obj->obj_init_stb_id, XRSV_WS_NEXTGEN_JSON_KEY_ELEMENT_ID_PARTNER, json_string(params->partner_id));
@@ -462,6 +461,22 @@ bool xrsv_ws_nextgen_update_account_id(xrsv_ws_nextgen_object_t object, const ch
       }
    }
    return(rv);
+}
+
+bool xrsv_ws_nextgen_update_device_type(xrsv_ws_nextgen_object_t object, xrsv_ws_nextgen_device_type_t device_type) {
+   xrsv_ws_nextgen_obj_t *obj = (xrsv_ws_nextgen_obj_t *)object;
+   if(!xrsv_ws_nextgen_object_is_valid(obj)) {
+      XLOGD_ERROR("invalid object");
+      return(false);
+   }
+   if(device_type == XRSV_WS_NEXTGEN_DEVICE_TYPE_STB) {
+      return(xrsv_ws_nextgen_update_json_str(obj->obj_init_stb_id, XRSV_WS_NEXTGEN_JSON_KEY_ELEMENT_ID_TYPE, XRSV_WS_NEXTGEN_JSON_KEY_ELEMENT_ID_TYPE_VALUE_STB));
+   } else if(device_type == XRSV_WS_NEXTGEN_DEVICE_TYPE_TV) {
+      return(xrsv_ws_nextgen_update_json_str(obj->obj_init_stb_id, XRSV_WS_NEXTGEN_JSON_KEY_ELEMENT_ID_TYPE, XRSV_WS_NEXTGEN_JSON_KEY_ELEMENT_ID_TYPE_VALUE_TV));
+   }
+
+   XLOGD_ERROR("invalid device type");
+   return(false);
 }
 
 bool xrsv_ws_nextgen_update_partner_id(xrsv_ws_nextgen_object_t object, const char *partner_id) {

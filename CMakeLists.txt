@@ -31,7 +31,6 @@ set(CMAKE_BUILD_TYPE Release)
 project(xr-voice-sdk)
 
 option(GIT_BRANCH,      "Repository Branch" OFF)
-option(RDK_PLATFORM_TV, "RDK Platform TV"   OFF)
 
 set(STAGING_BINDIR_NATIVE,     "invalid" CACHE PATH "staging bin dir native")
 
@@ -240,10 +239,6 @@ endif()
 if(XRAUDIO_OUTPUT_ENABLED)
    target_compile_definitions(xr-voice-sdk PUBLIC XRAUDIO_OUTPUT_ENABLED)
    target_sources(xr-voice-sdk PUBLIC src/xr-audio/xraudio_output.c)
-endif()
-
-if(RDK_PLATFORM_TV)
-   target_compile_definitions(xr-voice-sdk PUBLIC XRSV_WS_NEXTGEN_JSON_KEY_ELEMENT_ID_TYPE_VALUE=\"smartTv\")
 endif()
 
 # CONFIG FILES
