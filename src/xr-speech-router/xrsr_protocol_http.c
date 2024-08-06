@@ -881,7 +881,7 @@ void St_Http_Connecting(tStateEvent *pEvent, eStateAction eAction, BOOL *bGuardR
                     if(http->handlers.connected == NULL) {
                         XLOGD_INFO("connected handler not available");
                     } else {
-                        (*http->handlers.connected)(http->handlers.data, http->uuid, NULL, NULL, &timestamp);
+                        (*http->handlers.connected)(http->handlers.data, http->uuid, NULL, NULL, &timestamp, http->session_config_update);
                     }
                     break;
                 }

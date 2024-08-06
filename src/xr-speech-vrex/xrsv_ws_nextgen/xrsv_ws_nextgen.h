@@ -117,7 +117,7 @@ typedef struct {
    bool         push_to_talk;                       ///< True if the session was started by the user pressing a button
    const char * detector_name;                      ///< Name of keyword detector that initiated session, if applicable
    const char * dsp_name;                           ///< Name of DSP preprocessing in use, if applicable
-   uint16_t     par_eos_timeout;
+   uint16_t     par_eos_timeout;                    ///< Press-and-release end-of-speech timeout
 } xrsv_ws_nextgen_stream_params_t;
 
 /// @}

@@ -54,6 +54,7 @@ typedef struct {
    bool                        user_initiated;
    bool                        first_audio_stream;
    xrsr_recv_event_t           recv_event;
+   xrsr_session_config_update_t *session_config_update;
    uuid_t                      uuid;
 } xrsv_ws_nextgen_obj_t;
 

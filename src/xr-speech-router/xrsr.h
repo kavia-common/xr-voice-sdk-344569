@@ -301,7 +301,8 @@ typedef struct {
 } xrsr_request_audio_fd_t;
 
 typedef struct {
-   bool stream_params_required; ///< requestor needs missing keyword information
+   bool   stream_params_required; ///< requestor needs missing keyword information
+   float *dynamic_gain_update;
 } xrsr_request_audio_mic_t;
 
 /// @brief XRSR session request structure
@@ -315,6 +316,11 @@ typedef struct {
    xrsr_request_audio_mic_t  audio_mic;
    } value;
 } xrsr_session_request_t;
+
+typedef struct {
+   bool  update_required;
+   float dynamic_gain;
+} xrsr_session_config_update_t;
 
 /// @brief XRSR HTTP session configuration structure
 /// @details The HTTP session configuration data structure provides detailed information to be used in a connection using the HTTP/S protocols.
@@ -409,17 +415,18 @@ typedef struct {
 /// @brief XRSR keyword detector result structure
 /// @details The keyword detector result data structure returned in the session begin callback function.
 typedef struct {
-   float        score;            ///< Confidence score from the keyword detection event in percent (0-100)
-   float        snr;              ///< Signal to noise ration in DB (from -100 to +100)
-   uint16_t     doa;              ///< Angular direction of arrival in degrees (0-359)
-   int32_t      offset_buf_begin; ///< Negative offset in samples to the beginning of audio buffer
-   int32_t      offset_kwd_begin; ///< Negative offset in samples to the keyword begin point
-   int32_t      offset_kwd_end;   ///< Negative offset in samples to the keyword end point
-   float        kwd_gain;         ///< Fixed gain applied to audio input of the keyword detector
-   const char * detector_name;    ///< Name of keyword detector that triggered
-   const char * dsp_name;         ///< Name of DSP preprocessing in use
-   float        dynamic_gain;     ///< Dynamic gain value calculated after keyword detection
-   float        sensitivity;      ///< Sensitivity of the keyword detector
+   float        score;                ///< Confidence score from the keyword detection event in percent (0-100)
+   float        snr;                  ///< Signal to noise ration in DB (from -100 to +100)
+   uint16_t     doa;                  ///< Angular direction of arrival in degrees (0-359)
+   int32_t      offset_buf_begin;     ///< Negative offset in samples to the beginning of audio buffer
+   int32_t      offset_kwd_begin;     ///< Negative offset in samples to the keyword begin point
+   int32_t      offset_kwd_end;       ///< Negative offset in samples to the keyword end point
+   float        kwd_gain;             ///< Fixed gain applied to audio input of the keyword detector
+   const char * detector_name;        ///< Name of keyword detector that triggered
+   const char * dsp_name;             ///< Name of DSP preprocessing in use
+   float        dynamic_gain;         ///< Dynamic gain value calculated after keyword detection
+   float        sensitivity;          ///< Sensitivity of the keyword detector
+   float *      dynamic_gain_update;  ///< Reporting dynamic gain recalculated by xraudio
 } xrsr_keyword_detector_result_t;
 
 /// @brief XRSR destination params structure
@@ -502,10 +509,11 @@ typedef void (*xrsr_handler_source_error_t)(void *data, xrsr_src_t src);
 
 /// @brief XRSR connected handler
 /// @details Callback function prototype for handling server connect events.
-/// @param[in] send  Function handler to send data during the session
-/// @param[in] param Pass-thru parameter to be used when calling the send handler
+/// @param[in] send                  Function handler to send data during the session
+/// @param[in] param                 Pass-thru parameter to be used when calling the send handler
+/// @param[in] session_config_update Optional pointer to a struct to update session configuration parameters to send to host
 /// @return The function returns true if successful or false otherwise.
-typedef bool (*xrsr_handler_connected_t)(void *data, const uuid_t uuid, xrsr_handler_send_t send, void *param, rdkx_timestamp_t *timestamp);
+typedef bool (*xrsr_handler_connected_t)(void *data, const uuid_t uuid, xrsr_handler_send_t send, void *param, rdkx_timestamp_t *timestamp, xrsr_session_config_update_t *session_config_update);
 
 /// @brief XRSR disconnected handler
 /// @details Callback function prototype for handling server disconnect events.

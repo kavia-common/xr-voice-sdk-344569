@@ -587,6 +587,7 @@ bool xrsr_ws_audio_stream(xrsr_state_ws_t *ws, xrsr_src_t src, bool create_strea
    // Continue streaming audio to the websocket
    int pipe_fd_read = -1;
    const char *audio_file_in = (ws->is_session_by_file && !subsequent) ? ws->audio_file_in : NULL;
+
    if(!xrsr_speech_stream_begin(ws->uuid, ws->audio_src, ws->dst_index, ws->input_format, ws->xraudio_format, ws->user_initiated, ws->low_latency, ws->low_cpu_util, create_stream, subsequent, audio_file_in, &pipe_fd_read)) {
       XLOGD_ERROR("src <%s> xrsr_speech_stream_begin failed", xrsr_src_str(ws->audio_src));
       // perform clean up of the session
@@ -1117,7 +1118,7 @@ void St_Ws_Connected(tStateEvent *pEvent, eStateAction eAction, BOOL *bGuardResp
          } else {
             rdkx_timestamp_t timestamp;
             rdkx_timestamp_get_realtime(&timestamp);
-            bool success = (*ws->handlers.connected)(ws->handlers.data, ws->uuid, xrsr_conn_send, (void *)ws, &timestamp);
+            bool success = (*ws->handlers.connected)(ws->handlers.data, ws->uuid, xrsr_conn_send, (void *)ws, &timestamp, ws->session_config_update);
 
             if(!success) {
                XLOGD_ERROR("src <%s> connect handler failed", xrsr_src_str(ws->audio_src));

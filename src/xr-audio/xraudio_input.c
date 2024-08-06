@@ -93,6 +93,10 @@ typedef struct {
    xraudio_sample_t *             audio_buf_samples;
    unsigned long                  audio_buf_sample_qty;
    int                            fifo_sound_intensity;
+   #if defined(XRAUDIO_DGA_ENABLED) && defined(XRAUDIO_KWD_ENABLED)
+   int16_t                        kwd_peak_power_dBFS;
+   float *                        dynamic_gain_update;
+   #endif
 
    // Only one of these can be set at a time
    int                           fifo_audio_data[XRAUDIO_FIFO_QTY_MAX];
@@ -206,6 +210,9 @@ xraudio_input_object_t xraudio_input_object_create(xraudio_hal_obj_t hal_obj, ui
       session->audio_buf_samples        = NULL;
       session->audio_buf_sample_qty     = 0;
       session->fifo_sound_intensity     = -1;
+      #ifdef XRAUDIO_DGA_ENABLED
+      session->kwd_peak_power_dBFS      = 0;
+      #endif
 
       session->format_out                = (xraudio_input_format_t) { .container     = XRAUDIO_CONTAINER_INVALID,
                                                                       .encoding.type = XRAUDIO_ENCODING_INVALID,
@@ -695,13 +702,18 @@ xraudio_result_t xraudio_input_stream_keyword_info_get(xraudio_object_t object, 
       return(XRAUDIO_RESULT_ERROR_INPUT);
    }
 
+   #ifdef XRAUDIO_DGA_ENABLED
+   xraudio_input_session_t *session = xraudio_input_source_to_session(obj, source);
+   session->kwd_peak_power_dBFS                    = stream_params.kwd_peak_power_dBFS;
+   session->dynamic_gain_update                    = keyword_detector_result->dynamic_gain_update;
+   #endif
    keyword_detector_result->endpoints.begin        = stream_params.kwd_begin;
    keyword_detector_result->endpoints.end          = stream_params.kwd_end;
    keyword_detector_result->endpoints.pre          = stream_params.kwd_pre;
    keyword_detector_result->dsp_name               = stream_params.dsp_name;
    keyword_detector_result->sensitivity            = stream_params.sensitivity;
    keyword_detector_result->detector_name          = stream_params.keyword_detector;
-   keyword_detector_result->channels->dynamic_gain = stream_params.dsp_kwd_gain;
+   keyword_detector_result->endpoints.kwd_gain     = stream_params.dsp_kwd_gain;
    #endif
 
    return(XRAUDIO_RESULT_OK);
@@ -1587,17 +1599,22 @@ xraudio_result_t xraudio_input_dispatch_record(xraudio_input_obj_t *obj, xraudio
    xraudio_input_session_t *session = xraudio_input_source_to_session(obj, source);
 
    xraudio_queue_msg_record_start_t msg;
-   msg.header.type             = XRAUDIO_MAIN_QUEUE_MSG_TYPE_RECORD_START;
-   msg.source                  = source;
-   msg.format_native           = session->format_out;
-   msg.callback                = callback;
-   msg.param                   = param;
-   msg.semaphore               = NULL;
-   msg.frame_group_qty         = session->frame_group_qty;
-   msg.fd                      = session->fd;
-   msg.audio_buf_samples       = session->audio_buf_samples;
-   msg.audio_buf_sample_qty    = session->audio_buf_sample_qty;
-   msg.latency_mode            = session->latency_mode;
+   msg.header.type              = XRAUDIO_MAIN_QUEUE_MSG_TYPE_RECORD_START;
+   msg.source                   =  source;
+   msg.format_native            = session->format_out;
+   msg.callback                 = callback;
+   msg.param                    = param;
+   msg.semaphore                = NULL;
+   msg.frame_group_qty          = session->frame_group_qty;
+   msg.fd                       = session->fd;
+   msg.audio_buf_samples        = session->audio_buf_samples;
+   msg.audio_buf_sample_qty     = session->audio_buf_sample_qty;
+   msg.latency_mode             = session->latency_mode;
+   #if defined(XRAUDIO_DGA_ENABLED) && defined(XRAUDIO_KWD_ENABLED)
+   msg.kwd_peak_power_dBFS      = session->kwd_peak_power_dBFS;
+   msg.dynamic_gain_update      = session->dynamic_gain_update;
+   session->kwd_peak_power_dBFS = 0;
+   #endif
 
    // Reset latency mode flag back to normal. Latency mode will persist until the end of the stream.
    session->latency_mode       = XRAUDIO_STREAM_LATENCY_NORMAL;

@@ -1223,6 +1223,27 @@ void xraudio_msg_record_start(xraudio_thread_state_t *state, void *msg) {
       XLOGD_WARN("request out of range <%u> max <%u>", instance->pre_detection_sample_qty, pre_detection_samples_avail);
       instance->pre_detection_sample_qty = pre_detection_samples_avail;
    }
+
+   #ifdef XRAUDIO_DGA_ENABLED
+   XLOGD_INFO("record->kwd_peak_power_dBFS is %d", record->kwd_peak_power_dBFS);
+   if(record->kwd_peak_power_dBFS != 0) {
+      instance->dynamic_gain_set         = true;
+      instance->hal_kwd_peak_power_dBFS  = record->kwd_peak_power_dBFS;
+      instance->dynamic_gain_pcm_bit_qty = state->record.pcm_bit_qty;
+
+      // calculate dynamic gain using use keyword peak power measurement from external detector
+      int16_t hal_kwd_peak_power_aop_adjusted = instance->hal_kwd_peak_power_dBFS - (int16_t)(state->record.input_aop_adjust_dB);
+      XLOGD_INFO("peak power aop adjusted <%d dBFS>, peak power <%d dBFS>, aop_adjust <%d dB>", hal_kwd_peak_power_aop_adjusted, instance->hal_kwd_peak_power_dBFS, (int16_t)state->record.input_aop_adjust_dB);
+      float dynamic_gain;
+      xraudio_dga_update(state->record.obj_dga, &instance->dynamic_gain_pcm_bit_qty, hal_kwd_peak_power_aop_adjusted, &dynamic_gain);
+      dynamic_gain -= state->record.input_aop_adjust_dB;
+      state->record.keyword_detector.result.channels[state->record.keyword_detector.active_chan].dynamic_gain = dynamic_gain;
+      if(record->dynamic_gain_update != NULL) {
+         *record->dynamic_gain_update = dynamic_gain;
+      }
+      XLOGD_DEBUG("pcm bit qty in <%u> out <%u>", state->record.pcm_bit_qty, instance->dynamic_gain_pcm_bit_qty);
+   }
+   #endif
    #endif
 
    if(record->source != XRAUDIO_DEVICE_INPUT_MIC_TAP) {
@@ -3083,6 +3104,7 @@ int xraudio_in_write_to_keyword_detector(xraudio_devices_input_t source, xraudio
          xraudio_dga_calculate(session->obj_dga, &instance->dynamic_gain_pcm_bit_qty, frame_qty, (const float **)samples, sample_qty, &dynamic_gain, &talker_level_dBFS);
          dynamic_gain -= session->input_aop_adjust_dB;
          detector->result.channels[detector->active_chan].dynamic_gain = dynamic_gain;
+
          XLOGD_DEBUG("pcm bit qty in <%u> out <%u>", session->pcm_bit_qty, instance->dynamic_gain_pcm_bit_qty);
 
          // if talker level threshold test is enabled, ignore detections below the threshold (likely noise)

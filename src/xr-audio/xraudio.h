@@ -258,6 +258,7 @@ typedef struct {
    const char *              detector_name;
    const char *              dsp_name;
    float                     sensitivity;
+   float *                   dynamic_gain_update;
 } xraudio_keyword_detector_result_t;
 
 typedef struct {

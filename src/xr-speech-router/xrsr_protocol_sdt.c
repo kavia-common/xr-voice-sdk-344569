@@ -297,7 +297,7 @@ int xrsr_sdt_send_binary(xrsr_state_sdt_t *sdt, const uint8_t *buffer, uint32_t 
 
 int xrsr_sdt_send_text(xrsr_state_sdt_t *sdt, const uint8_t *buffer, uint32_t length) {
    if(sdt == NULL) {
-      XLOGD_ERROR("NULL xrsr_state_ws_t");
+      XLOGD_ERROR("NULL xrsr_state_sdt_t");
       return(-1);
    } else if(!xrsr_sdt_is_established(sdt)) {
       XLOGD_ERROR("invalid state");
@@ -743,7 +743,7 @@ void St_Sdt_Streaming(tStateEvent *pEvent, eStateAction eAction, BOOL *bGuardRes
          } else {
             rdkx_timestamp_t timestamp;
             rdkx_timestamp_get_realtime(&timestamp);
-            (*sdt->handlers.connected)(sdt->handlers.data, sdt->uuid, xrsr_conn_send, (void *)sdt, &timestamp);
+            (*sdt->handlers.connected)(sdt->handlers.data, sdt->uuid, xrsr_conn_send, (void *)sdt, &timestamp, sdt->session_config_update);
          }
 
          char uuid_str[37] = {'\0'};

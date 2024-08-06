@@ -813,6 +813,7 @@ bool xrsr_xraudio_session_request(xrsr_xraudio_object_t object, xrsr_src_t src, 
    if(input_format.type == XRSR_SESSION_REQUEST_TYPE_AUDIO_MIC) {
       if(input_format.value.audio_mic.stream_params_required == true) {
          xraudio_keyword_detector_result_t keyword_result_hal = {0};
+         keyword_result_hal.dynamic_gain_update = input_format.value.audio_mic.dynamic_gain_update;
          xraudio_result_t result = xraudio_stream_keyword_info_get(obj->xraudio_obj, src, &keyword_result_hal);
          if(result != XRAUDIO_RESULT_OK) {
             XLOGD_WARN("unable to get stream keyword info <%s>. Will continue as PTT session.", xraudio_result_str(result));

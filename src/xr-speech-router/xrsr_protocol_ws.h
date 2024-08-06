@@ -40,70 +40,71 @@ typedef struct {
 } xrsr_ws_params_t;
 
 typedef struct {
-   xrsr_protocol_t              prot;  // Used for identification
-   xrsr_handlers_t              handlers;
-   bool                         debug_enabled;
-   uuid_t                       uuid;
-   xrsr_session_config_out_t    session_config_out;
-   xrsr_session_config_in_t     session_config_in;
-   rdkx_timer_object_t          timer_obj;
-   rdkx_timer_id_t              timer_id;
-   uint32_t                     retry_cnt;
-   rdkx_timestamp_t             retry_timestamp_end;
-   int32_t                      connect_wait_time;
-   bool                         stream_time_min_rxd;
-   xrsr_url_parts_t *           url_parts;
-   char                         url[XRSR_WS_URL_SIZE_MAX];
-   const char *                 sat_token;
-   xrsr_src_t                   audio_src;
-   uint32_t                     dst_index;
-   xrsr_session_request_t       input_format;
-   xraudio_input_format_t       xraudio_format;
-   bool                         user_initiated;
-   bool                         low_latency;
-   bool                         low_cpu_util;
-   int                          audio_pipe_fd_read;
-   bool                         write_pending_bytes;
-   uint8_t                      write_pending_retries;
-   char                         local_host_name[XRSR_WS_HOST_NAME_LEN_MAX];
-   uint8_t                      buffer[4096];
-   xrsr_session_stats_t         stats;
-   xrsr_audio_stats_t           audio_stats;
-   bool                         on_close;
-   int                          close_status;
-   bool                         requested_more_audio;
+   xrsr_protocol_t               prot;  // Used for identification
+   xrsr_handlers_t               handlers;
+   bool                          debug_enabled;
+   uuid_t                        uuid;
+   xrsr_session_config_out_t     session_config_out;
+   xrsr_session_config_in_t      session_config_in;
+   rdkx_timer_object_t           timer_obj;
+   rdkx_timer_id_t               timer_id;
+   uint32_t                      retry_cnt;
+   rdkx_timestamp_t              retry_timestamp_end;
+   int32_t                       connect_wait_time;
+   bool                          stream_time_min_rxd;
+   xrsr_url_parts_t *            url_parts;
+   char                          url[XRSR_WS_URL_SIZE_MAX];
+   const char *                  sat_token;
+   xrsr_src_t                    audio_src;
+   uint32_t                      dst_index;
+   xrsr_session_request_t        input_format;
+   xraudio_input_format_t        xraudio_format;
+   bool                          user_initiated;
+   bool                          low_latency;
+   bool                          low_cpu_util;
+   int                           audio_pipe_fd_read;
+   bool                          write_pending_bytes;
+   uint8_t                       write_pending_retries;
+   char                          local_host_name[XRSR_WS_HOST_NAME_LEN_MAX];
+   uint8_t                       buffer[4096];
+   xrsr_session_stats_t          stats;
+   xrsr_audio_stats_t            audio_stats;
+   bool                          on_close;
+   int                           close_status;
+   bool                          requested_more_audio;
 
-   sem_t                        msg_out_semaphore;
-   uint8_t                      msg_out_count;
-   char *                       msg_out[XRSR_WS_MSG_OUT_MAX];
+   sem_t                         msg_out_semaphore;
+   uint8_t                       msg_out_count;
+   char *                        msg_out[XRSR_WS_MSG_OUT_MAX];
 
-   bool                         audio_kwd_notified;
-   uint32_t                     audio_kwd_bytes;
-   uint32_t                     audio_txd_bytes;
+   bool                          audio_kwd_notified;
+   uint32_t                      audio_kwd_bytes;
+   uint32_t                      audio_txd_bytes;
 
-   uint32_t                     connect_check_interval;
-   uint32_t                     timeout_connect;
-   uint32_t                     timeout_inactivity;
-   uint32_t                     timeout_session;
-   bool                         ipv4_fallback;
-   uint32_t                     backoff_delay;
+   uint32_t                      connect_check_interval;
+   uint32_t                      timeout_connect;
+   uint32_t                      timeout_inactivity;
+   uint32_t                      timeout_session;
+   bool                          ipv4_fallback;
+   uint32_t                      backoff_delay;
 
-   bool                         is_session_by_text;
-   bool                         is_session_by_file;
-   char                         audio_file_in[XRSR_SESSION_AUDIO_FILE_MAX_LENGTH];
+   bool                          is_session_by_text;
+   bool                          is_session_by_file;
+   char                          audio_file_in[XRSR_SESSION_AUDIO_FILE_MAX_LENGTH];
 
    /* WS Library Specific attributes */
-   noPollCtx *                  obj_ctx;
-   noPollConn *                 obj_conn;
-   NOPOLL_SOCKET                socket;
-   noPollMsg *                  pending_msg;
+   noPollCtx *                   obj_ctx;
+   noPollConn *                  obj_conn;
+   NOPOLL_SOCKET                 socket;
+   noPollMsg *                   pending_msg;
 
    /* State Machine */
-   tSmInstance                  state_machine;
-   tStateEvent                  state_machine_events_active[XRSR_WS_SM_EVENTS_MAX];
-   xrsr_stream_end_reason_t     stream_end_reason;
-   xrsr_session_end_reason_t    session_end_reason;
-   bool                         detect_resume;
+   tSmInstance                   state_machine;
+   tStateEvent                   state_machine_events_active[XRSR_WS_SM_EVENTS_MAX];
+   xrsr_stream_end_reason_t      stream_end_reason;
+   xrsr_session_end_reason_t     session_end_reason;
+   bool                          detect_resume;
+   xrsr_session_config_update_t *session_config_update;
 } xrsr_state_ws_t;
 
 void xrsr_protocol_handler_ws(xrsr_src_t src, bool retry, bool user_initiated, xraudio_input_format_t xraudio_format, xraudio_keyword_detector_result_t *detector_result, xrsr_session_request_t input_format, const uuid_t *uuid, bool low_latency, bool low_cpu_util);

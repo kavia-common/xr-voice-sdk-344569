@@ -35,43 +35,44 @@
 #define XRSR_HTTP_SM_EVENTS_MAX            (5)
 
 typedef struct {
-   xrsr_protocol_t              prot;  // Used for identification
-   xrsr_handlers_t              handlers;
-   rdkx_timer_object_t          timer_obj;
-   int                          audio_pipe_fd_read;
-   xrsr_src_t                   audio_src;
-   uint32_t                     dst_index;
-   xrsr_session_request_t       input_format;
-   xraudio_input_format_t       xraudio_format;
-   bool                         low_latency;
-   bool                         low_cpu_util;
-   uuid_t                       uuid;
-   xrsr_session_config_out_t    session_config_out;
-   xrsr_session_config_in_t     session_config_in;
-   const char *                 sat_token;
-   const char *                 user_agent;
-   char                         transcription_in[XRSR_SESSION_BY_TEXT_MAX_LENGTH];
-   char                        *transcription_ptr;
-   char                         audio_file_in[XRSR_SESSION_AUDIO_FILE_MAX_LENGTH];
+   xrsr_protocol_t               prot;  // Used for identification
+   xrsr_handlers_t               handlers;
+   rdkx_timer_object_t           timer_obj;
+   int                           audio_pipe_fd_read;
+   xrsr_src_t                    audio_src;
+   uint32_t                      dst_index;
+   xrsr_session_request_t        input_format;
+   xraudio_input_format_t        xraudio_format;
+   bool                          low_latency;
+   bool                          low_cpu_util;
+   uuid_t                        uuid;
+   xrsr_session_config_out_t     session_config_out;
+   xrsr_session_config_in_t      session_config_in;
+   const char *                  sat_token;
+   const char *                  user_agent;
+   char                          transcription_in[XRSR_SESSION_BY_TEXT_MAX_LENGTH];
+   char                         *transcription_ptr;
+   char                          audio_file_in[XRSR_SESSION_AUDIO_FILE_MAX_LENGTH];
 
    /* HTTP Library Specific attributes */
-   CURL                        *easy_handle;
-   struct curl_slist           *chunk;
-   bool                         debug;
-   bool                         log_filter_enabled;
-   char                         write_buffer[XRSR_PROTOCOL_HTTP_BUFFER_SIZE_MAX];
-   uint32_t                     write_buffer_index;
-   rdkx_timer_id_t              timer_id_rsp;
-   xrsr_audio_stats_t           audio_stats;
-   xrsr_session_stats_t         session_stats;
+   CURL                         *easy_handle;
+   struct curl_slist            *chunk;
+   bool                          debug;
+   bool                          log_filter_enabled;
+   char                          write_buffer[XRSR_PROTOCOL_HTTP_BUFFER_SIZE_MAX];
+   uint32_t                      write_buffer_index;
+   rdkx_timer_id_t               timer_id_rsp;
+   xrsr_audio_stats_t            audio_stats;
+   xrsr_session_stats_t          session_stats;
 
-   bool                         is_session_by_text;
-   bool                         is_session_by_file;
+   bool                          is_session_by_text;
+   bool                          is_session_by_file;
 
    /* State Machine */
-   tSmInstance                  state_machine;
-   tStateEvent                  state_machine_events_active[XRSR_WS_SM_EVENTS_MAX];
-   bool                         detect_resume;
+   tSmInstance                   state_machine;
+   tStateEvent                   state_machine_events_active[XRSR_WS_SM_EVENTS_MAX];
+   bool                          detect_resume;
+   xrsr_session_config_update_t *session_config_update;
 } xrsr_state_http_t;
 
 void xrsr_protocol_handler_http(xrsr_src_t src, bool retry, bool user_initiated, xraudio_input_format_t xraudio_format, xraudio_keyword_detector_result_t *detector_result, xrsr_session_request_t input_format, const uuid_t *uuid, bool low_latency, bool low_cpu_util);

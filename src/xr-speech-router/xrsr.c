@@ -126,6 +126,7 @@ typedef struct {
    int                           pipe_size[XRSR_DST_QTY_MAX];
    bool                          requested_more_audio;
    uint16_t                      stream_id;
+   xrsr_session_config_update_t  session_config_update;
 } xrsr_session_t;
 
 typedef struct {
@@ -789,6 +790,7 @@ void xrsr_route_update(const char *host_name, const xrsr_route_t *route, xrsr_th
                return;
             }
             dst_int->initialized = true;
+            dst_int->conn_state.ws.session_config_update = &g_xrsr.sessions[xrsr_source_to_group(src)].session_config_update;
             break;
          }
          #endif
@@ -1411,6 +1413,14 @@ bool xrsr_session_request(xrsr_src_t src, xrsr_audio_format_t output_format, xrs
    xraudio_format.sample_size   = (output_format_type == XRSR_AUDIO_FORMAT_PCM_RAW || output_format_type == XRSR_AUDIO_FORMAT_PCM_32_BIT || output_format_type == XRSR_AUDIO_FORMAT_PCM_32_BIT_MULTI) ? XRAUDIO_INPUT_MAX_SAMPLE_SIZE : XRAUDIO_INPUT_DEFAULT_SAMPLE_SIZE;
    xraudio_format.channel_qty   = (output_format_type == XRSR_AUDIO_FORMAT_PCM_RAW || output_format_type == XRSR_AUDIO_FORMAT_PCM_32_BIT_MULTI) ? XRAUDIO_INPUT_MAX_CHANNEL_QTY : XRAUDIO_INPUT_DEFAULT_CHANNEL_QTY;
 
+   if(input_format.type == XRSR_SESSION_REQUEST_TYPE_AUDIO_MIC) {
+      if(input_format.value.audio_mic.stream_params_required == true ) {
+         xrsr_session_config_update_t *session_config_update = &g_xrsr.sessions[xrsr_source_to_group(src)].session_config_update;
+         session_config_update->update_required = true;
+         input_format.value.audio_mic.dynamic_gain_update = &session_config_update->dynamic_gain;
+      }
+   }
+
    return(xrsr_xraudio_session_request(g_xrsr.xrsr_xraudio_object, src, xraudio_format, input_format, uuid, low_latency, low_cpu_util));
 }
 
@@ -1821,17 +1831,18 @@ void xrsr_msg_session_begin(const xrsr_thread_params_t *params, xrsr_thread_stat
       if(begin->detector_result.chan_selected >= XRAUDIO_INPUT_MAX_CHANNEL_QTY) {
          XLOGD_ERROR("invalid selected channel <%u>", begin->detector_result.chan_selected);
       } else {
-         detector_result.score            = begin->detector_result.channels[begin->detector_result.chan_selected].score;
-         detector_result.snr              = begin->detector_result.channels[begin->detector_result.chan_selected].snr;
-         detector_result.doa              = begin->detector_result.channels[begin->detector_result.chan_selected].doa;
-         detector_result.offset_buf_begin = begin->detector_result.endpoints.pre;
-         detector_result.offset_kwd_begin = begin->detector_result.endpoints.begin;
-         detector_result.offset_kwd_end   = begin->detector_result.endpoints.end;
-         detector_result.kwd_gain         = begin->detector_result.endpoints.kwd_gain;
-         detector_result.detector_name    = begin->detector_result.detector_name;
-         detector_result.dsp_name         = begin->detector_result.dsp_name;
-         detector_result.dynamic_gain     = begin->detector_result.channels[begin->detector_result.chan_selected].dynamic_gain;
-         detector_result.sensitivity      = begin->detector_result.sensitivity;
+         detector_result.score                = begin->detector_result.channels[begin->detector_result.chan_selected].score;
+         detector_result.snr                  = begin->detector_result.channels[begin->detector_result.chan_selected].snr;
+         detector_result.doa                  = begin->detector_result.channels[begin->detector_result.chan_selected].doa;
+         detector_result.offset_buf_begin     = begin->detector_result.endpoints.pre;
+         detector_result.offset_kwd_begin     = begin->detector_result.endpoints.begin;
+         detector_result.offset_kwd_end       = begin->detector_result.endpoints.end;
+         detector_result.kwd_gain             = begin->detector_result.endpoints.kwd_gain;
+         detector_result.detector_name        = begin->detector_result.detector_name;
+         detector_result.dsp_name             = begin->detector_result.dsp_name;
+         detector_result.dynamic_gain         = begin->detector_result.channels[begin->detector_result.chan_selected].dynamic_gain;
+         detector_result.dynamic_gain_update  = begin->detector_result.dynamic_gain_update;
+         detector_result.sensitivity          = begin->detector_result.sensitivity;
 
          detector_result_ptr   = &detector_result;
 
@@ -2035,6 +2046,7 @@ void xrsr_msg_session_begin(const xrsr_thread_params_t *params, xrsr_thread_stat
 
                if(transcription_in == NULL) {
                   int pipe_fd_read = -1;
+
                   if(!xrsr_speech_stream_begin(sdt->uuid, session->src, sdt->dst_index, begin->input_format, begin->xraudio_format, begin->user_initiated, begin->low_latency, begin->low_cpu_util, create_stream, false, audio_file_in, &pipe_fd_read)) {
                      XLOGD_ERROR("xrsr_speech_stream_begin failed");
                      // perform clean up of the session
@@ -2236,6 +2248,7 @@ void xrsr_msg_session_config_in(const xrsr_thread_params_t *params, xrsr_thread_
 
                int pipe_fd_read = -1;
                const char *audio_file_in = (http->is_session_by_file) ? http->audio_file_in : NULL;
+
                if(!http->is_session_by_text && !xrsr_speech_stream_begin(http->uuid, session->src, dst_index, http->input_format, http->xraudio_format, http->session_config_out.user_initiated, http->low_latency, http->low_cpu_util, create_stream, false, audio_file_in, &pipe_fd_read)) {
                   XLOGD_ERROR("xrsr_speech_stream_begin failed");
                } else if(!xrsr_http_connect(http, &dst->url_parts, session->src, http->xraudio_format, state->timer_obj, deferred, session_config_in_http->query_strs, http->transcription_ptr)) {
@@ -2315,6 +2328,7 @@ void xrsr_msg_session_config_in(const xrsr_thread_params_t *params, xrsr_thread_
                if(!ws->is_session_by_text) { // start streaming audio to the pipe
                   int pipe_fd_read = -1;
                   const char *audio_file_in = (ws->is_session_by_file) ? ws->audio_file_in : NULL;
+
                   if(!xrsr_speech_stream_begin(ws->uuid, session->src, ws->dst_index, ws->input_format, ws->xraudio_format, ws->session_config_out.user_initiated, ws->low_latency, ws->low_cpu_util, create_stream, false, audio_file_in, &pipe_fd_read)) {
                      XLOGD_ERROR("xrsr_speech_stream_begin failed");
                      // perform clean up of the session
@@ -2832,9 +2846,10 @@ bool xrsr_speech_stream_begin(const uuid_t uuid, xrsr_src_t src, uint32_t dst_in
             XLOGD_INFO("src <%s> dst index <%u> pipe size %u ms (%u KB)", xrsr_src_str(src), index, duration, rc / 1024);
          }
 
-         session->pipe_size[index]   = rc;
-         session->pipe_fds_rd[index] = pipe_fds[0];
-         dsts[index].pipe            = pipe_fds[1];
+         session->pipe_size[index]        = rc;
+         session->pipe_fds_rd[index]      = pipe_fds[0];
+         dsts[index].pipe                 = pipe_fds[1];
+
          if(subsequent) { // use parameter for subsequent streams
             dsts[index].from            = XRSR_STREAM_FROM_LIVE;
             dsts[index].offset          = 0;

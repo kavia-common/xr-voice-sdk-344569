@@ -111,7 +111,7 @@ static void xrsv_ws_nextgen_handler_ws_session_end(void *data, const uuid_t uuid
 static void xrsv_ws_nextgen_handler_ws_stream_begin(void *data, const uuid_t uuid, xrsr_src_t src, rdkx_timestamp_t *timestamp);
 static void xrsv_ws_nextgen_handler_ws_stream_kwd(void *data, const uuid_t uuid, rdkx_timestamp_t *timestamp);
 static void xrsv_ws_nextgen_handler_ws_stream_end(void *data, const uuid_t uuid, xrsr_stream_stats_t *stats, rdkx_timestamp_t *timestamp);
-static bool xrsv_ws_nextgen_handler_ws_connected(void *data, const uuid_t uuid, xrsr_handler_send_t send, void *param, rdkx_timestamp_t *timestamp);
+static bool xrsv_ws_nextgen_handler_ws_connected(void *data, const uuid_t uuid, xrsr_handler_send_t send, void *param, rdkx_timestamp_t *timestamp, xrsr_session_config_update_t *session_config_update);
 static void xrsv_ws_nextgen_handler_ws_disconnected(void *data, const uuid_t uuid, xrsr_session_end_reason_t reason, bool retry, bool *detect_resume, rdkx_timestamp_t *timestamp);
 static bool xrsv_ws_nextgen_handler_ws_recv_msg(void *data, xrsr_recv_msg_t type, const uint8_t *buffer, uint32_t length, xrsr_recv_event_t *recv_event);
 
@@ -667,8 +667,8 @@ void xrsv_ws_nextgen_handler_ws_session_begin(void *data, const uuid_t uuid, xrs
       stream_params.dsp_name                           = (detector_result->dsp_name)      ? detector_result->dsp_name      : "unknown";
    }
 
-   obj->user_initiated     = config_out->user_initiated;
-   obj->first_audio_stream = true;
+   obj->user_initiated       = config_out->user_initiated;
+   obj->first_audio_stream   = true;
    uuid_copy(obj->uuid, uuid);
 
    if(obj->handlers.session_begin != NULL) {
@@ -863,12 +863,13 @@ void xrsv_ws_nextgen_handler_ws_stream_end(void *data, const uuid_t uuid, xrsr_s
    }
 }
 
-bool xrsv_ws_nextgen_handler_ws_connected(void *data, const uuid_t uuid, xrsr_handler_send_t send, void *param, rdkx_timestamp_t *timestamp) {
+bool xrsv_ws_nextgen_handler_ws_connected(void *data, const uuid_t uuid, xrsr_handler_send_t send, void *param, rdkx_timestamp_t *timestamp, xrsr_session_config_update_t *session_config_update) {
    xrsv_ws_nextgen_obj_t *obj = (xrsv_ws_nextgen_obj_t *)data;
    if(!xrsv_ws_nextgen_object_is_valid(obj)) {
       XLOGD_ERROR("invalid object");
       return false;
    }
+
    if(obj->handlers.connected != NULL) {
       (*obj->handlers.connected)(uuid, timestamp, obj->user_data);
    }
@@ -876,7 +877,8 @@ bool xrsv_ws_nextgen_handler_ws_connected(void *data, const uuid_t uuid, xrsr_ha
    // Store connection send function and param
    obj->send  = send;
    obj->param = param;
-   
+   obj->session_config_update = session_config_update;
+
    // Create speech init message
    uint8_t *buffer = NULL;
    uint32_t length = 0;
@@ -959,6 +961,12 @@ void xrsv_ws_nextgen_msg_init(xrsv_ws_nextgen_obj_t *obj, uint8_t **buffer, uint
    
    // Update the dynamic values
    rc  = json_object_set_new_nocheck(obj_init, XRSV_WS_NEXTGEN_JSON_KEY_CREATED, json_integer(xrsv_ws_nextgen_time_get()));
+
+   if( (obj->session_config_update != NULL) && (obj->session_config_update->update_required == true) ) {
+      XLOGD_INFO("Updating dynamic_gain to <%f>", obj->session_config_update->dynamic_gain);
+      rc |= json_object_set_new_nocheck(obj->obj_init_stb_audio, XRSV_WS_NEXTGEN_JSON_KEY_ELEMENT_AUDIO_DYNAMIC_GAIN, json_real(obj->session_config_update->dynamic_gain));
+   }
+
    
    if(rc != 0) {
       XLOGD_ERROR("object set failed");
