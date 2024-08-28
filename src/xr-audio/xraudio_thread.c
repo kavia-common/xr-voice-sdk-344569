@@ -2953,11 +2953,45 @@ int xraudio_in_write_to_keyword_detector(xraudio_devices_input_t source, xraudio
    xraudio_keyword_detector_chan_t *detector_chan = &detector->channels[detector->active_chan];
 
    // inform EOS detector that keyword was detected for case when extended end of keyword detection IS enabled
-   if(detector->triggered && detector_chan->endpoints.end_of_wuw_ext_enabled){
-      if(instance->eos_event == XRAUDIO_EOS_EVENT_END_OF_WAKEWORD) {
-         // EOS reports end of wake word. Adjust end of wakeword result then proceed with reporting keyword detection event
-         detector->result.endpoints.begin -= instance->eos_end_of_wake_word_samples;
+   if(detector->triggered) {
+      if(detector_chan->endpoints.end_of_wuw_ext_enabled) {
+         if(instance->eos_event == XRAUDIO_EOS_EVENT_END_OF_WAKEWORD) {
+            // EOS reports end of wake word. Adjust end of wakeword result then proceed with reporting keyword detection event
+            detector->result.endpoints.begin -= instance->eos_end_of_wake_word_samples;
 
+            // post process detection results, if enabled, to find and adjust start and end of wake word for current detector library
+            int32_t start_wuw      = 0;
+            int32_t end_wuw        = 0;
+            if(xraudio_kwd_postprocess(detector->kwd_object, detector->active_chan, &start_wuw, &end_wuw)) {
+               detector->result.endpoints.begin -= start_wuw;
+               detector->result.endpoints.end   -= end_wuw;
+               detector->result.endpoints.valid = true;
+            }
+            XLOGD_DEBUG("begin <%d>, end <%d>, start_wuw <%d>, end_wuw <%d>, eos_eowuw <%d>", detector->result.endpoints.begin, detector->result.endpoints.end,
+                  start_wuw, end_wuw, instance->eos_end_of_wake_word_samples);
+         } else if((instance->eos_event == XRAUDIO_EOS_EVENT_ENDOFSPEECH) ||
+               (instance->eos_event == XRAUDIO_EOS_EVENT_TIMEOUT_INITIAL) ||
+               (instance->eos_event == XRAUDIO_EOS_EVENT_TIMEOUT_END)) {
+            // In rare cases other EOS events may occur while waiting for end of wakeword. Handle these cases so FFV continues to work
+            XLOGD_DEBUG("Unexpected EOS event occurred while waiting for end of wakeword <%s>", xraudio_eos_event_str(instance->eos_event));
+         } else if(instance->eos_vad_forced) {
+            // wait to report detection event until end of wake word (vad forced flag is cleared)
+            detector->post_frame_count_trigger--;     // correct for extra count while looping
+            return(0);
+         } else {
+            XLOGD_DEBUG("Keyword detected on active chan <%u> active instance <%u>", detector->active_chan, detector->active_chan - first_chan_kwd);
+            xraudio_input_eos_state_set_speech_begin(params->obj_input);
+            xraudio_input_ppr_state_set_speech_begin(params->obj_input);
+            #ifdef XRAUDIO_EOS_ENABLED
+            if(params->dsp_config.eos_enabled && !instance->use_hal_eos) {
+               // notify EOS, if enabled, to begin looking for end of wake word (not used for HAL EOS detector)
+               instance->eos_vad_forced = true;
+               detector->post_frame_count_trigger--;  // correct for extra count while looping
+               return(0);
+            }
+            #endif
+         }
+      } else {
          // post process detection results, if enabled, to find and adjust start and end of wake word for current detector library
          int32_t start_wuw      = 0;
          int32_t end_wuw        = 0;
@@ -2966,29 +3000,8 @@ int xraudio_in_write_to_keyword_detector(xraudio_devices_input_t source, xraudio
             detector->result.endpoints.end   -= end_wuw;
             detector->result.endpoints.valid = true;
          }
-         XLOGD_DEBUG("begin <%d>, end <%d>, start_wuw <%d>, end_wuw <%d>, eos_eowuw <%d>", detector->result.endpoints.begin, detector->result.endpoints.end,
-               start_wuw, end_wuw, instance->eos_end_of_wake_word_samples);
-      } else if((instance->eos_event == XRAUDIO_EOS_EVENT_ENDOFSPEECH) ||
-            (instance->eos_event == XRAUDIO_EOS_EVENT_TIMEOUT_INITIAL) ||
-            (instance->eos_event == XRAUDIO_EOS_EVENT_TIMEOUT_END)) {
-         // In rare cases other EOS events may occur while waiting for end of wakeword. Handle these cases so FFV continues to work
-         XLOGD_DEBUG("Unexpected EOS event occurred while waiting for end of wakeword <%s>", xraudio_eos_event_str(instance->eos_event));
-      } else if(instance->eos_vad_forced) {
-         // wait to report detection event until end of wake word (vad forced flag is cleared)
-         detector->post_frame_count_trigger--;     // correct for extra count while looping
-         return(0);
-      } else {
-         XLOGD_DEBUG("Keyword detected on active chan <%u> active instance <%u>", detector->active_chan, detector->active_chan - first_chan_kwd);
-         xraudio_input_eos_state_set_speech_begin(params->obj_input);
-         xraudio_input_ppr_state_set_speech_begin(params->obj_input);
-         #ifdef XRAUDIO_EOS_ENABLED
-         if(params->dsp_config.eos_enabled && !instance->use_hal_eos) {
-            // notify EOS, if enabled, to begin looking for end of wake word (not used for HAL EOS detector)
-            instance->eos_vad_forced = true;
-            detector->post_frame_count_trigger--;  // correct for extra count while looping
-            return(0);
-         }
-         #endif
+         XLOGD_DEBUG("begin <%d>, end <%d>, start_wuw <%d>, end_wuw <%d>", detector->result.endpoints.begin, detector->result.endpoints.end,
+               start_wuw, end_wuw);
       }
    }
 
@@ -3774,6 +3787,7 @@ void xraudio_keyword_detector_session_arm(xraudio_keyword_detector_t *detector, 
    detector->triggered                 = false;
    detector->post_frame_count_trigger  = 0;
    detector->post_frame_count_callback = 0;
+   XLOGD_DEBUG("");
 
    // Do NOT reset active channel since it may be used by subsequent audio streams in the same session
    // detector->active_chan               = 0;
