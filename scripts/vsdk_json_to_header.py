@@ -24,9 +24,11 @@ import argparse
 def process_cmd_line():
    parser = argparse.ArgumentParser()
    parser.add_argument('-i', '--input',      action='store',                      help="Input json file", required=True)
-   parser.add_argument('-o', '--output',     action='store',                      help="Output header file", required=True)
+   parser.add_argument('-o', '--output_h',   action='store',                      help="Output header file", required=True)
+   parser.add_argument('-c', '--output_c',   action='store',                      help="Output C file", required=False)
    parser.add_argument('-m', '--max_level',  action='store', type=int, default=0, help="Maximum level to process sub objects")
-   parser.add_argument('-v', '--valid_keys', action='store',                      help="Maximum level to process sub objects")
+   parser.add_argument('-v', '--valid_keys', action='store',                      help="Comma separated list of keys to process")
+   parser.add_argument('-d', '--dump_keys',  action='store',                      help="Comma separated list of keys to create json string")
    
    return(parser.parse_args())
 
@@ -61,7 +63,7 @@ footer = '\n#endif\n'
 def main():
    args = process_cmd_line()
 
-   print("Convert {} to {}".format(args.input, args.output))
+   print("Convert {} to {}".format(args.input, args.output_h))
    
    if not os.path.isfile(args.input):
       print("json input file not found <{}>".format(args.input))
@@ -69,10 +71,10 @@ def main():
 
    json_in = json_load(args.input)
 
-   print("Open output file <{}>".format(args.output))
-   fh = open(args.output, 'w')
+   print("Open output file <{}>".format(args.output_h))
+   fh = open(args.output_h, 'w')
    
-   fn_caps = os.path.basename(args.output).upper().replace('.', '_')
+   fn_caps = os.path.basename(args.output_h).upper().replace('.', '_')
    
    fh.write(header.format(fn_caps, os.path.basename(args.input)))
    
@@ -82,10 +84,16 @@ def main():
       valid_keys = args.valid_keys.split(',')
    
    json_to_header_body(json_in, fh, max_level=args.max_level, valid_keys=valid_keys)
+
+   if args.dump_keys is not None:
+      fc = open(args.output_c, 'w')
+      dump_keys = args.dump_keys.split(',')
+      json_to_header_body_dump(json_in, fh, fc, max_level=args.max_level, dump_keys=dump_keys)
+      fc.close()
    
    fh.write(footer)
    fh.close();
-   print("Close output file <{}>".format(args.output))
+   print("Close output file <{}>".format(args.output_h))
    return 0
 
 def json_load(filename):
@@ -138,12 +146,24 @@ def json_to_header_body(json_in, fh, prefix="", level=0, max_level=0, valid_keys
             elif isinstance(value, int):
                str_value = '#define JSON_ARRAY_VAL_INT_{}{}_{}'.format(prefix, key.upper(), index)
                fh.write('{: <82} ({})\n'.format(str_value, value))
+            elif isinstance(value, dict):
+               pass # Do not generate definitions for dictionary values
             else:
                raise TypeError("unhandled array instance type <{}> key <{}>".format(type(json_in[key]), key))
             index += 1
       else:
          raise TypeError("unhandled instance type <{}> key <{}>".format(type(json_in[key]), key))
 
+def json_to_header_body_dump(json_in, fh, fc, prefix="", level=0, max_level=0, dump_keys=None):
+   level += 1
+   for key in json_in:
+      if isinstance(json_in[key], dict):
+         if key in dump_keys:
+            fh.write('extern const char *JSON_OBJ_DUMP_{}{};\n'.format(prefix, key.upper()))
+            fc.write('const char *JSON_OBJ_DUMP_{}{} = R"###(\n{}\n)###";\n'.format(prefix, key.upper(), json.dumps(json_in[key], sort_keys=False, indent=3)))
+      else:
+         raise TypeError("unhandled instance type <{}> key <{}>".format(type(json_in[key]), key))
+   
 if __name__ == "__main__":
    try:
       main()

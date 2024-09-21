@@ -111,6 +111,8 @@ def json_merge(json_in, json_add):
    for key in json_add:
       if key in json_out and isinstance(json_out[key], dict) and isinstance(json_add[key], dict):
          json_out[key] = json_merge(json_out[key], json_add[key])
+      elif key in json_out and isinstance(json_out[key], list) and isinstance(json_add[key], list):
+         json_out[key] = json_out[key] + json_add[key]
       else:
          json_out[key] = json_add[key]
    
