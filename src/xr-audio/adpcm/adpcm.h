@@ -27,9 +27,7 @@
  * @brief File contains the ADPCM Encode/Decode API.
  * @version 1.0
  * 
- * This file contains the API for ADPCM Encoding and Decoding. The algorithms used for the ADPCM
- * encoding and decoding can be found in the following document:
- * @see https://www.cs.columbia.edu/~hgs/audio/dvi/IMA_ADPCM.pdf
+ * This file contains the API for ADPCM Encoding and Decoding.
  */
 
 /** @defgroup defines
