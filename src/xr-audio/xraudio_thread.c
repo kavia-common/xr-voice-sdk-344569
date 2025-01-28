@@ -2287,6 +2287,10 @@ void xraudio_msg_input_source_fd_set(xraudio_thread_state_t *state, void *msg) {
       if(!xraudio_in_session_group_semaphore_lock(input_source_fd_set->source)) {
          XLOGD_ERROR("could not acquire session");
          result = XRAUDIO_RESULT_ERROR_IN_USE;
+      } else { // Set the source for this instance
+         xraudio_session_record_inst_t *instance = &state->record.instances[group];
+         instance->source          = input_source_fd_set->source;
+         instance->stream_until[0] = XRAUDIO_INPUT_RECORD_UNTIL_END_OF_STREAM;
       }
    }
 

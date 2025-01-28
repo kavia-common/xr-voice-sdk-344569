@@ -1430,7 +1430,15 @@ bool xrsr_session_audio_fd_set(xrsr_src_t src, int fd, xrsr_audio_format_t audio
       return(false);
    }
 
-   return(xrsr_xraudio_input_source_fd_set(g_xrsr.xrsr_xraudio_object, src, fd, audio_format, callback, user_data));
+   bool ret = xrsr_xraudio_input_source_fd_set(g_xrsr.xrsr_xraudio_object, src, fd, audio_format, callback, user_data);
+
+   xrsr_session_t *session = &g_xrsr.sessions[xrsr_source_to_group(src)];
+
+   if(ret && session->requested_more_audio) { // Start the audio stream since more audio data has been requested
+      XLOGD_INFO("requested more audio.  start the stream");
+      xrsr_session_audio_stream_start(src);
+   }
+   return(ret);
 }
 
 bool xrsr_session_keyword_info_set(xrsr_src_t src, uint32_t keyword_begin, uint32_t keyword_duration) {
